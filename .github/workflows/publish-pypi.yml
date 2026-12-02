@@ -1,0 +1,81 @@
+name: Publish to PyPI
+# Builds the sdist and wheel and uploads them to PyPI as franklinwh-modbus-bridge, using PyPI
+# trusted publishing (OIDC): no token is stored. PyPI trusts this workflow file name and the
+# `pypi` environment, as set up on pypi.org by the owner.
+#
+# Pushing a v* tag builds and publishes that tag. workflow_dispatch builds a given ref (build
+# only by default) or publishes one that was never uploaded, e.g. v0.2.74, the first upload.
+# The tag must match pyproject.toml's version, and PyPI never accepts the same version twice,
+# so what is published is the tagged release.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag to build (e.g. v0.2.74)"
+        required: true
+      publish:
+        description: "Upload to PyPI (false = build only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the tag matches the package version
+        env:
+          REF: ${{ inputs.ref || github.ref_name }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+          echo "ref $REF, pyproject $version"
+          test "$REF" = "v$version" || { echo "::error::$REF is not v$version"; exit 1; }
+
+      - name: Build
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          twine check --strict dist/*
+
+      - name: Check the contents
+        # Only the package, its metadata and the licence; nothing from private/ or tests/.
+        run: |
+          tar tzf dist/*.tar.gz | sed 's|^[^/]*/||' > files.txt
+          unzip -Z1 dist/*.whl >> files.txt
+          bad=$(grep -E '^(private|tests|docs|addon|tools)/|\.env$|\.db$|\.log$' files.txt || true)
+          test -z "$bad" || { echo "::error::unexpected files:"; echo "$bad"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/franklinwh-modbus-bridge
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
