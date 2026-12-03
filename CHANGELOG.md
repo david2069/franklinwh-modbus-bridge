@@ -17,6 +17,23 @@ lands, not backfilled later.
 - **Published on PyPI** as `franklinwh-modbus-bridge`. A release tag builds and uploads it by
   PyPI trusted publishing; the first upload is 0.2.74.
 
+### Changed
+- **`franklinwh-modbus` 0.10.1 → 0.15.0** (`>=0.15,<0.16`, image `FWM_REF=v0.15.0`). What
+  changes for users:
+  - **Unreported values:** battery temperature and current, and the per-port battery power,
+    voltage and temperature, now read *unknown* in Home Assistant when the aGate doesn't report
+    them (always on V12R02B60D00 and B65D00). Before, they showed 0.
+  - **Disconnect:** it now closes the socket.
+  - **Write trace:** refused writes are logged by the library's write trace.
+  - **Checked on the emulator:** polling, outage and recovery, no-reply, reader, battery commands,
+    modes and the write audit are unchanged from 0.10.1. Run evidence:
+    `20261202T1147Z_pin-franklinwh-modbus-0.15`.
+
+### Fixed
+- **Per-port battery values would have kept their last value in HA:** the poller dropped a value
+  the library reports as None, so HA never received an update. It now keeps None, and those
+  entities, battery current and battery temperature reset to *unknown*.
+
 ## [0.2.74] — 2026-11-26
 
 ### Fixed

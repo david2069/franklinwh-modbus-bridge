@@ -58,6 +58,12 @@ class _Device:
     def scan(self, *a, **kw) -> None:
         pass
 
+    def write(self, addr: int, data: bytes) -> None:
+        # franklinwh-modbus 0.12+ wraps the device's write() to trace writes (#124 there).
+        for i in range(0, len(data), 2):
+            val = int.from_bytes(data[i:i + 2], "big")
+            self.client.socket.sendall(struct.pack(">HHHBBHH", 0, 0, 6, 1, 6, addr + i // 2, val))
+
 
 @pytest.fixture
 def fake_agate(monkeypatch):

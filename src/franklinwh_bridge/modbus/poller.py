@@ -736,19 +736,17 @@ class ModbusPoller:
         self._battery_port_count = len(batteries)
         points["battery_port_count"] = self._battery_port_count
 
+        # A value the library reports as None (a port the aGate doesn't populate,
+        # franklinwh-modbus 0.13+) is kept as None, so HA shows it as unknown.
         for bat in batteries:
             port = bat.get("port", 0)
             if port < 1:
                 continue
-            pw = bat.get("power_w")
-            if pw is not None:
-                points[f"battery_{port}_power_w"] = pw
+            points[f"battery_{port}_power_w"] = bat.get("power_w")
             vv = bat.get("voltage_v")
-            if vv is not None:
-                points[f"battery_{port}_voltage_v"] = round(vv, 1)
+            points[f"battery_{port}_voltage_v"] = None if vv is None else round(vv, 1)
             tc = bat.get("temp_c")
-            if tc is not None:
-                points[f"battery_{port}_temp_c"] = round(tc, 1)
+            points[f"battery_{port}_temp_c"] = None if tc is None else round(tc, 1)
 
     def _read_extra_points(self) -> dict[str, Any]:
         """Read points not covered by the standard controller methods."""
