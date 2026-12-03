@@ -14,6 +14,13 @@ lands, not backfilled later.
 ## [Unreleased]
 
 ### Fixed
+- **The aGate's all-zero start-up frame isn't shown, recorded or sent to HA** (#541; DC's rule, #309).
+  After a reboot or reconnect the aGate reports SoC and every power flow as 0 for a minute or more, and
+  the dashboard, history and HA showed it as *battery 0 %, nothing flowing*. Now a poll where SoC, grid,
+  solar, battery and home load are all exactly 0 isn't published. The log says so once
+  (*aGate reconnecting: it reports all zeros (start-up frame)*) and again when real readings return.
+  While the frames last, no new reading arrives, so a run of them longer than the outage threshold
+  (60 s) counts as an outage, as when the aGate can't be reached.
 - **MQTT TLS Mode is used** (#544). It was saved and shown in Settings, but no broker connection
   used it, so the bridge always connected in plain text, including the broker password. Now every
   connection uses it:
