@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import ssl
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -48,6 +49,21 @@ _FLAP_COUNT = 3
 #: Seconds a gateway may publish before registration without being warned about
 #: (samples routinely arrive just before start → sync registers it).
 _UNREGISTERED_GRACE_S = 30.0
+
+
+def tls_context(mode: str | None) -> ssl.SSLContext | None:
+    """The TLS context for Settings → MQTT → TLS Mode (#544); None for ``off``.
+
+    ``tls`` checks the broker's certificate against the system's CAs;
+    ``tls_insecure`` encrypts without checking it.
+    """
+    if mode not in ("tls", "tls_insecure"):
+        return None
+    ctx = ssl.create_default_context()
+    if mode == "tls_insecure":
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
 
 
 @dataclass
@@ -293,11 +309,13 @@ class MqttPublisher:
         qos: int = 0,
         topic_prefix: str = DEFAULT_TOPIC_PREFIX,
         discovery_prefix: str = DEFAULT_DISCOVERY_PREFIX,
+        tls_mode: str = "off",
     ) -> None:
         self._host = host
         self._port = port
         self._username = username
         self._password = password
+        self._tls_mode = tls_mode or "off"
         self._gateway_id = gateway_id
         self._client_id = client_id
         self._default_qos = qos
@@ -985,15 +1003,11 @@ class MqttPublisher:
             rewill = False
             will_topic = self._will_topic()
             try:
-                async with aiomqtt.Client(
-                    hostname=self._host,
-                    port=self._port,
-                    username=self._username,
-                    password=self._password,
+                async with aiomqtt.Client(**self.client_args(
                     identifier=self._client_id,
                     will=(aiomqtt.Will(will_topic, "offline", qos=1, retain=True)
                           if will_topic else None),
-                ) as client:
+                )) as client:
                     self._state.connected = True
                     self._state.last_error = None
                     attempt = 0
@@ -1148,6 +1162,7 @@ class MqttPublisher:
             qos=config.get("qos", 0),
             topic_prefix=config.get("topic_prefix") or DEFAULT_TOPIC_PREFIX,
             discovery_prefix=config.get("discovery_prefix") or DEFAULT_DISCOVERY_PREFIX,
+            tls_mode=config.get("tls_mode") or "off",
         )
 
     async def reconfigure(self, config: dict) -> None:
@@ -1160,6 +1175,7 @@ class MqttPublisher:
         self._port = config.get("port", self._port)
         self._username = config.get("username", self._username)
         self._password = config.get("password", self._password)
+        self._set_tls(config)
         self._client_id = config.get("client_id", self._client_id)
         self._default_qos = config.get("qos", self._default_qos)
         self._topic_prefix = config.get("topic_prefix", self._topic_prefix)
@@ -1179,7 +1195,36 @@ class MqttPublisher:
         self._port = config.get("port", self._port)
         self._username = config.get("username", self._username)
         self._password = config.get("password", self._password)
+        self._set_tls(config)
         self._state.discovery_published = False
+
+    def _set_tls(self, config: dict) -> None:
+        """Take ``tls_mode`` from a config, or the Supervisor's ``tls`` flag (#544).
+
+        The Supervisor's flag turns TLS on; it never turns a TLS mode chosen in
+        Settings off or changes it.
+        """
+        if config.get("tls_mode"):
+            self._tls_mode = config["tls_mode"]
+        elif config.get("tls") and self._tls_mode == "off":
+            self._tls_mode = "tls"
+
+    def client_args(self, **extra: object) -> dict:
+        """The broker arguments for every aiomqtt.Client this bridge opens.
+
+        One place, so a connection can't leave out the TLS setting again (#544).
+        """
+        args: dict = {
+            "hostname": self._host,
+            "port": self._port,
+            "username": self._username,
+            "password": self._password,
+            "tls_context": tls_context(self._tls_mode),
+        }
+        if self._tls_mode == "tls_insecure":
+            args["tls_insecure"] = True
+        args.update(extra)
+        return args
 
     @property
     def is_running(self) -> bool:
@@ -1241,14 +1286,10 @@ class MqttPublisher:
         removed = 0
         # A client id of its own: reusing ours would knock the main connection
         # off the broker (#118).
-        async with aiomqtt.Client(
-            hostname=self._host,
-            port=self._port,
-            username=self._username,
-            password=self._password,
+        async with aiomqtt.Client(**self.client_args(
             identifier=f"{self._client_id}_ns",
             timeout=10,
-        ) as client:
+        )) as client:
             for i in range(0, len(topics), 100):
                 await client.subscribe([(t, 0) for t in topics[i:i + 100]])
 
@@ -1376,12 +1417,7 @@ class MqttPublisher:
 
         count = 0
         try:
-            async with aiomqtt.Client(
-                hostname=self._host,
-                port=self._port,
-                username=self._username,
-                password=self._password,
-            ) as client:
+            async with aiomqtt.Client(**self.client_args()) as client:
                 for short_id in sids:
                     for entity in BRIDGE_ENTITIES:
                         topic = self._discovery_topic(entity, short_id)

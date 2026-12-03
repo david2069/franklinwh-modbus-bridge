@@ -213,7 +213,7 @@ Buttons: **Edit**, **Republish**, **Unpublish**, **Dashboard card**.
 | Port | 1–65535. |
 | Username | Empty = anonymous. |
 | Password | Leave empty to keep the stored one. |
-| TLS Mode | Off, TLS, TLS (insecure). |
+| TLS Mode | Off, TLS (checks the broker's certificate), TLS (insecure: encrypted, certificate not checked). Use the broker's TLS port, usually 8883. Applied on **Save & Reconnect**. |
 | Topic Prefix | Read-only here. Use **Change namespace…**. |
 | Discovery Prefix | Read-only. |
 
