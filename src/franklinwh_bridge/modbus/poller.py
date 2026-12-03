@@ -85,6 +85,19 @@ POLL_METHODS = [
 #: no usable session the library still returns solar 0 W and alarms "OK".
 LIVE_METHODS = ("read_battery_status", "read_grid_status", "read_control_status")
 
+#: SoC and the four power flows: all present and exactly 0 is the aGate's start-up
+#: frame, not a reading (#541; the rule of DC #309).
+STARTUP_FRAME_KEYS = ("soc", "grid_power_w", "ac_power_w", "battery_power_w", "home_load_ext")
+
+
+def is_startup_frame(points: dict[str, Any]) -> bool:
+    """SoC and every power flow read exactly 0: what the aGate reports for a minute
+    or more after a reboot or reconnect (3 Dec 2026, 20:39 and 21:28 AEDT). A real
+    reading has a load at least, so it isn't shown or recorded as one (#541)."""
+    vals = [points.get(k) for k in STARTUP_FRAME_KEYS]
+    return all(v is not None for v in vals) and all(float(v) == 0 for v in vals)
+
+
 # Read once at startup — static device info and ratings
 STARTUP_METHODS = [
     "read_nameplate",
@@ -142,6 +155,7 @@ class ModbusPoller:
         self._last_good_ext: dict[str, int | float] = {}  # previous good extension values
         self._ext_seen = False  # the 15500-15509 block has arrived at least once
         self._ext_missing = 0  # polls in a row without it since then (#317)
+        self._starting_since: float | None = None  # first start-up frame of a run (#541)
         self._stats = stats  # OperationalStats (optional)
         self._modbus_lock = modbus_lock or asyncio.Lock()
 
@@ -965,7 +979,7 @@ class ModbusPoller:
                 if self._stats:
                     self._stats.record_poll(sample.quality)
 
-                await self._bus.publish(sample)
+                await self._publish(sample)
 
             except Exception as exc:
                 self._state.consecutive_errors += 1
@@ -1040,6 +1054,26 @@ class ModbusPoller:
                 await self._task
         await self._disconnect()
         logger.info("Poller stopped")
+
+    async def _publish(self, sample: Sample) -> None:
+        """Publish a poll's sample, except an all-zero start-up frame (#541).
+
+        Held back like DC (#309): not recorded or sent to HA, so history and HA
+        never get a 0 % / 0 W that wasn't a reading. Logged once per run.
+        """
+        if sample.quality != "error" and is_startup_frame(sample.points):
+            if self._starting_since is None:
+                self._starting_since = time.time()
+                logger.warning(
+                    "Gateway %s: aGate reconnecting: it reports all zeros (start-up frame) "
+                    "— not recorded or published until real readings return",
+                    self._gateway_id)
+            return
+        if self._starting_since is not None and sample.quality != "error":
+            logger.info("Gateway %s: aGate readings returned after %.0f s of start-up frames",
+                        self._gateway_id, time.time() - self._starting_since)
+            self._starting_since = None
+        await self._bus.publish(sample)
 
     async def poll_once(self) -> Sample:
         """Single poll for CLI 'bridge run --once'."""
