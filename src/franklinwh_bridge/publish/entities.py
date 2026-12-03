@@ -137,6 +137,7 @@ BRIDGE_ENTITIES: list[EntityDef] = [
     ),
     EntityDef(
         slug="battery_current_a",
+        reset_when_unknown=True,  # None on V12 since franklinwh-modbus 0.13: unknown, not 0
         name="Battery Current",
         ha_type="sensor",
         state_group="battery",
@@ -150,6 +151,7 @@ BRIDGE_ENTITIES: list[EntityDef] = [
     ),
     EntityDef(
         slug="battery_temp_c",
+        reset_when_unknown=True,  # None on V12 since franklinwh-modbus 0.13: unknown, not 0
         name="Battery Temperature",
         ha_type="sensor",
         state_group="battery",
@@ -266,6 +268,7 @@ BRIDGE_ENTITIES: list[EntityDef] = [
         for entity in [
             EntityDef(
                 slug=f"battery_{port}_power_w",
+                reset_when_unknown=True,
                 name=f"Battery {port} Power",
                 ha_type="sensor",
                 state_group="battery",
@@ -279,6 +282,7 @@ BRIDGE_ENTITIES: list[EntityDef] = [
             ),
             EntityDef(
                 slug=f"battery_{port}_voltage_v",
+                reset_when_unknown=True,
                 name=f"Battery {port} Voltage",
                 ha_type="sensor",
                 state_group="battery",
@@ -293,6 +297,7 @@ BRIDGE_ENTITIES: list[EntityDef] = [
             ),
             EntityDef(
                 slug=f"battery_{port}_temp_c",
+                reset_when_unknown=True,
                 name=f"Battery {port} Temperature",
                 ha_type="sensor",
                 state_group="battery",
