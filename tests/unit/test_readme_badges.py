@@ -13,7 +13,7 @@ def _head() -> str:
 def test_the_badges_point_at_real_workflows_and_facts():
     head = _head()
     badges = re.findall(r"\[!\[[^\]]*\]\((https://img\.shields\.io/[^)]+)\)\]", head)
-    assert len(badges) == 8, badges
+    assert len(badges) == 9, badges
     wf = set(re.findall(r"actions/workflows/([\w.-]+\.yml)", head))
     assert wf == {p.name for p in (ROOT / ".github/workflows").glob("*.yml")}
     py = re.search(r'requires-python\s*=\s*">=([\d.]+)"', (ROOT / "pyproject.toml").read_text())[1]

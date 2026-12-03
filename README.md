@@ -4,6 +4,7 @@
 [![Install smoke](https://img.shields.io/github/actions/workflow/status/david2069/franklinwh-modbus-bridge/install-smoke.yml?branch=main&label=build)](https://github.com/david2069/franklinwh-modbus-bridge/actions/workflows/install-smoke.yml)
 [![Docs](https://img.shields.io/github/actions/workflow/status/david2069/franklinwh-modbus-bridge/docs.yml?branch=main&label=docs)](https://github.com/david2069/franklinwh-modbus-bridge/actions/workflows/docs.yml)
 [![Add-on image](https://img.shields.io/github/actions/workflow/status/david2069/franklinwh-modbus-bridge/publish-image.yml?branch=main&label=image)](https://github.com/david2069/franklinwh-modbus-bridge/actions/workflows/publish-image.yml)
+[![PyPI](https://img.shields.io/github/actions/workflow/status/david2069/franklinwh-modbus-bridge/publish-pypi.yml?branch=main&label=pypi)](https://github.com/david2069/franklinwh-modbus-bridge/actions/workflows/publish-pypi.yml)
 [![python](https://img.shields.io/badge/python-3.11%2B-blue?logo=python&logoColor=white)](https://github.com/david2069/franklinwh-modbus-bridge/blob/main/pyproject.toml)
 [![license](https://img.shields.io/badge/license-MIT-green)](https://github.com/david2069/franklinwh-modbus-bridge/blob/main/LICENSE)
 [![installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Faddons.json&query=%24%5B%275bda6fbc_franklinwh_modbus_bridge%27%5D.total&label=installs&logo=homeassistant&logoColor=white&color=41BDF5)](https://analytics.home-assistant.io/)
