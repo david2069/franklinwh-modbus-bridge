@@ -13,6 +13,15 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Changed
+- **`franklinwh-modbus` 0.15.0 → 0.16.0** (`>=0.16,<0.17`, image `FWM_REF=v0.16.0`; owner 2026-12-04, #296).
+  - **No change in what this bridge does.** On the emulator, polling, outages, the reader, battery commands, modes
+    and the write audit are identical to 0.15.0.
+  - **What's new in the library:** before a battery command or a Release, it checks that its 17000 dispatch (a
+    second control path, which FranklinWH doesn't document) isn't also on, and releases it if it is. It's the
+    same thing Release already does for Model 704; the owner accepted it.
+  - **Not used yet:** this bridge doesn't use the library's 17000 dispatch. A per-gateway opt-in is planned.
+
 ### Added
 - **A mock gateway can have 1, 2 or 3 aPowers** (owner 2026-12-04, #296). It's set with **aPowers** on Add/Edit
   gateway, or `apower_count` in the API, and stored with the gateway (migration 71). Each aPower is a SunSpec
