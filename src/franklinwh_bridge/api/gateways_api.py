@@ -669,6 +669,8 @@ class GatewayCreate(BaseModel):
     # Publish its entities to Home Assistant (#96). Set before the first start,
     # so an opted-out gateway (the setup wizard's demo) never appears in HA.
     publish_to_ha: bool = True
+    # A mock's number of aPowers (#296, 2026-12-04); a real gateway reads its own.
+    apower_count: int = Field(default=1, ge=1, le=3)
 
 
 class GatewayUpdate(BaseModel):
@@ -703,6 +705,8 @@ class GatewayUpdate(BaseModel):
     # Home load register (#35): 'standard' = 15506 (100 W steps, documented),
     # 'high_res' = 16000 (~1 W, undocumented, sanity-checked against 15506).
     home_load_source: str | None = Field(default=None, pattern=r"^(standard|high_res)$")
+    # A mock's number of aPowers, 1-3. Refused for a real gateway, which reads it.
+    apower_count: int | None = Field(default=None, ge=1, le=3)
 
 
 async def _after_gateway_started(request: Request, gw_id: str) -> None:
@@ -820,6 +824,8 @@ async def add_gateway(body: GatewayCreate, request: Request):
     )
     if body.home_load_source and body.home_load_source != gw.get("home_load_source"):
         gw = await update_gateway(db, body.gateway_id, home_load_source=body.home_load_source)
+    if body.mock and body.apower_count != 1:
+        gw = await update_gateway(db, body.gateway_id, apower_count=body.apower_count)
 
     # Onboard immediately so the gateway starts polling without an app restart.
     # start_gateway is non-blocking (connect/discover runs in a background
@@ -877,9 +883,20 @@ async def patch_gateway(
         return row
 
     before = await get_gateway(db, gw_id)
+    if "apower_count" in updates and before is not None and not before.get("mock"):
+        raise HTTPException(
+            400, "The number of aPowers is set for a mock gateway only; a real "
+                 "gateway reads it from the aGate")
     result = await update_gateway(db, gw_id, **updates)
     if result is None:
         raise HTTPException(404, f"Gateway '{gw_id}' not found")
+
+    # A running mock follows a new aPower count at once.
+    if "apower_count" in updates:
+        registry = getattr(request.app.state, "registry", None)
+        inst = registry.get(gw_id) if registry is not None else None
+        if inst is not None:
+            inst.set_apower_count(updates["apower_count"])
 
     # Setting the address of an unconfigured gateway is the moment it becomes
     # usable: start it, rather than leave the user to find a second switch.

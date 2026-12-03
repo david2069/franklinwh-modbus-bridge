@@ -202,6 +202,8 @@ class GatewayConfig:
     # overwrites this by detecting from Modbus; a mock has nothing to detect
     # and uses it as-is, which is what lets a mock stand in for a US aGate.
     ac_type: int = 0
+    # A mock's number of aPowers (1-3); a real gateway reads its own (M714 NPrt).
+    apower_count: int = 1
     # Home load register: 'standard' (15506, 100 W steps) or 'high_res'
     # (undocumented 16000, ~1 W, sanity-checked against 15506). #35.
     home_load_source: str = "standard"
@@ -401,7 +403,8 @@ class GatewayInstance:
         # topology the FranklinWH Cloud and Local APIs assume unconditionally —
         # without US hardware.
         ac_type = int(self.config.ac_type or 0)
-        self.controller = MockController(self.gateway_id, ac_type=ac_type)
+        self.controller = MockController(
+            self.gateway_id, ac_type=ac_type, apower_count=self.config.apower_count)
         serial = self.controller.serial
         self.device_info = DeviceInfo(
             serial=serial,
@@ -424,6 +427,7 @@ class GatewayInstance:
         self.poller = MockPoller(
             self.sample_bus, self.gateway_id, self.config.poll_interval,
             ac_type=ac_type, controller=self.controller,
+            apower_count=self.config.apower_count,
         )
         rating = BatteryRating(self.gateway_id, mock=True)
         await rating.load(self._db)
@@ -715,6 +719,16 @@ class GatewayInstance:
     async def _forward_to_global(self, sample: Sample) -> None:
         """Forward per-gateway sample to the global sample bus."""
         await self._global_bus.publish(sample)
+
+    def set_apower_count(self, count: int) -> None:
+        """A mock's new number of aPowers, from the next sample on (#296)."""
+        from franklinwh_bridge.gateway.mock_gateway import MockController, MockPoller
+
+        self.config.apower_count = count
+        if isinstance(self.poller, MockPoller):
+            self.poller.apower_count = count
+        if isinstance(self.controller, MockController):
+            self.controller.apower_count = count
 
     def _get_cached_points(self) -> dict:
         """Return latest poller points (no Modbus call)."""

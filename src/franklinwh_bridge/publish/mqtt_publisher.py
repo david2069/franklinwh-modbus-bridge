@@ -835,8 +835,15 @@ class MqttPublisher:
         gw_id = getattr(sample, "gateway_id", "default")
         dev = self._devices.get(gw_id)
 
+        ports = sample.points.get("battery_port_count")
         if dev and dev.device_info and dev.entities:
             # Multi-gateway path: use per-gateway device
+            if isinstance(ports, int) and ports >= 1 and ports != dev.battery_port_count:
+                # Per-battery entities for every port the gateway reports; a port
+                # that went away is tombstoned (#296, 2026-12-04).
+                dev.battery_port_count = ports
+                dev.rebuild_entities()
+                self._state.discovery_published = False
             points = dict(sample.points)
             if dev.command_handler:
                 points.update(dev.command_handler.virtual_points)
@@ -845,6 +852,8 @@ class MqttPublisher:
         elif self._device_info and gw_id == self._gateway_id:
             # Single-device fallback — ONLY for the gateway this publisher was
             # configured with.
+            if isinstance(ports, int) and ports >= 1:
+                self.set_battery_port_count(ports)
             points = dict(sample.points)
             if self._command_handler:
                 points.update(self._command_handler.virtual_points)
