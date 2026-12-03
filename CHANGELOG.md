@@ -13,7 +13,17 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Added
+- **A mock gateway can have 1, 2 or 3 aPowers** (owner 2026-12-04, #296). It's set with **aPowers** on Add/Edit
+  gateway, or `apower_count` in the API, and stored with the gateway (migration 71). Each aPower is a SunSpec
+  battery port with its own power, voltage and temperature. The battery capacity and charge/discharge rates
+  scale with the count. A real gateway refuses the setting (400), because it reads its aPowers from the aGate.
+
 ### Fixed
+- **Battery 2 and 3 entities reach Home Assistant.** The publisher kept every gateway at one battery port, so
+  per-battery entities for a second or third aPower were never published: neither a mock's nor a real
+  multi-aPower site's. They now follow the port count each poll reports. A port that goes away is removed
+  from HA.
 - **Power History export has the date and the seconds** (#542). The CSV `Time` column and the JSON `time`
   field held the chart's HH:MM label, so a day's export had no date and repeated minutes. They now hold
   each point's `YYYY-MM-DD HH:MM:SS` in the bridge's time zone, for stored ranges and Live alike, from the

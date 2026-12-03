@@ -53,9 +53,11 @@ class MockController:
     state changes are guarded by a lock.
     """
 
-    def __init__(self, gateway_id: str, ac_type: int = 0) -> None:
+    def __init__(self, gateway_id: str, ac_type: int = 0, apower_count: int = 1) -> None:
         # 0 single phase, 1 split phase (US aGate: L1+L2), 2 three phase.
         self.ac_type = ac_type
+        #: aPowers behind this aGate, 1-3 (#296): the capacity SoC moves against.
+        self.apower_count = apower_count
         self.gateway_id = gateway_id
         self._lock = threading.Lock()
         #: None → follow the synthetic day schedule; else a fixed mode name.
@@ -147,7 +149,7 @@ class MockController:
             if (cmd > 0 and soc >= 100.0) or (cmd < 0 and soc <= reserve):
                 commanded_points_w = 0.0
             delta_w = synthetic_battery_w - commanded_points_w  # >0 → charging more
-            soc += delta_w * dt_s / 3600.0 / MOCK_CAPACITY_WH * 100.0
+            soc += delta_w * dt_s / 3600.0 / (MOCK_CAPACITY_WH * self.apower_count) * 100.0
             if cmd < 0:
                 soc = max(soc, min(reserve, base_soc + self.soc_offset))
             soc = max(0.0, min(100.0, soc))
@@ -202,6 +204,7 @@ def synthetic_points(
     ac_type: int = 0,
     pv_channels: bool = True,
     controls: dict | None = None,
+    apower_count: int = 1,
 ) -> dict:
     """Build one synthetic sample for *gateway_id* at *tick*.
 
@@ -215,7 +218,8 @@ def synthetic_points(
     # Per-gateway capacity/timing variations
     solar_peak_kw  = 3.5 + 2.5 * ((seed * 7)  % 100) / 100.0   # 3.5–6 kW peak solar
     home_base_w    = 400 + 400 * ((seed * 17) % 100) / 100.0    # 400–800 W base load
-    batt_cap_kw    = 2.0 + 1.5 * ((seed * 13) % 100) / 100.0   # 2–3.5 kW battery limit
+    # 2–3.5 kW per aPower; more aPowers can take and give more.
+    batt_cap_kw    = (2.0 + 1.5 * ((seed * 13) % 100) / 100.0) * apower_count
     soc_morning    = 25.0 + 20.0 * ((seed * 11) % 100) / 100.0  # morning SOC 25–45%
 
     # Fractional hour on the LOCAL clock.
@@ -324,20 +328,28 @@ def synthetic_points(
     # ── Battery nameplate + health ────────────────────────────────
     # Without these, 11 entities (capacity, SoH, rates, per-battery stats) sit
     # at "unknown" in HA on a mock device.
-    capacity_wh = MOCK_CAPACITY_WH   # one aPower ≈ 13.6 kWh
+    capacity_wh = MOCK_CAPACITY_WH * apower_count   # one aPower ≈ 13.6 kWh
     points.update({
         "soh":                   96.0,
         "wh_rating":             capacity_wh,
         "available_capacity_wh": round(capacity_wh * soc / 100.0, 1),
-        "max_charge_rate_w":     5000.0,
-        "max_discharge_rate_w":  5000.0,
+        "max_charge_rate_w":     5000.0 * apower_count,
+        "max_discharge_rate_w":  5000.0 * apower_count,
         "battery_current_a":     round(battery_w / 400.0, 2),   # ~400V pack
         "battery_temp_c":        cabinet_temp,
         "battery_health":        "OK",
-        "battery_1_power_w":     battery_w,
-        "battery_1_voltage_v":   round(380.0 + soc * 0.4, 1),
-        "battery_1_temp_c":      cabinet_temp,
+        "battery_port_count":    apower_count,
     })
+    # One M714 port per aPower (#296). The total is split UNEVENLY, as on a real
+    # site, with the last port taking the rounding so the ports add up exactly.
+    shares = {1: [1.0], 2: [0.52, 0.48], 3: [0.36, 0.33, 0.31]}[apower_count]
+    left = battery_w
+    for i, share in enumerate(shares, start=1):
+        port_w = left if i == apower_count else round(battery_w * share, 1)
+        left = round(left - port_w, 1)
+        points[f"battery_{i}_power_w"] = port_w
+        points[f"battery_{i}_voltage_v"] = round(380.0 + soc * 0.4 + (i - 1) * 0.3, 1)
+        points[f"battery_{i}_temp_c"] = round(cabinet_temp + (i - 1) * 0.4, 1)
 
     # ── Grid electrical + per-phase ───────────────────────────────
     # ac_type: 0 single phase (L1 only), 1 split phase (L1+L2, the US aGate —
@@ -419,8 +431,10 @@ class MockPoller:
         poll_interval: int,
         ac_type: int = 0,
         controller: MockController | None = None,
+        apower_count: int = 1,
     ) -> None:
         self._bus = sample_bus
+        self.apower_count = apower_count
         self._controller = controller
         self._gateway_id = gateway_id
         self._interval = max(1, poll_interval)
@@ -434,14 +448,16 @@ class MockPoller:
 
     def sample_points(self, dt_s: float) -> dict:
         """One synthetic sample, steered by any simulated control in force."""
-        base = synthetic_points(self._gateway_id, self._tick, ac_type=self.ac_type)
+        n = self.apower_count
+        base = synthetic_points(self._gateway_id, self._tick, ac_type=self.ac_type,
+                                apower_count=n)
         ctl = self._controller
         if ctl is None:
             return base
         ctl.step(dt_s, base["battery_power_w"], base["soc"])
         return synthetic_points(
             self._gateway_id, self._tick, ac_type=self.ac_type,
-            controls=ctl.overrides(base["soc"]),
+            controls=ctl.overrides(base["soc"]), apower_count=n,
         )
 
     async def _run(self) -> None:

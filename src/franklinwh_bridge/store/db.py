@@ -46,9 +46,14 @@ def gateway_is_unconfigured(row: dict[str, Any] | None) -> bool:
 #: because it is also what backup manifests are stamped with and what restore
 #: compares against — a value that silently follows the code would let a backup
 #: claim whatever schema happened to be loaded when it was written.
-CURRENT_SCHEMA_VERSION = 70
+CURRENT_SCHEMA_VERSION = 71
 
 MIGRATIONS: dict[int, str] = {
+    71: """
+    -- A mock gateway's number of aPowers, 1-3 (owner 2026-12-04, #296). Added by
+    -- MIGRATION_COLUMNS[71] (safe to re-apply). A real gateway reads its own.
+    SELECT 1;
+    """,
     70: """
     -- Schedule date range (as DC's Advanced…): a recurring entry runs only from
     -- start_date to end_date (YYYY-MM-DD, inclusive). NULL = open-ended. The two
@@ -1351,6 +1356,7 @@ MIGRATION_COLUMNS: dict[int, list[tuple[str, str, str]]] = {
     65: [("gateways", "home_load_source", "TEXT NOT NULL DEFAULT 'standard'")],
     67: [("notify_devices", "kind", "TEXT NOT NULL DEFAULT 'other'")],
     70: [("schedules", "start_date", "TEXT"), ("schedules", "end_date", "TEXT")],
+    71: [("gateways", "apower_count", "INTEGER NOT NULL DEFAULT 1")],
 }
 
 

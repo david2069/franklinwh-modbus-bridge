@@ -83,6 +83,7 @@ wizard, admins only) and **+ Add Gateway**.
 | Description | empty | Free text. |
 | Home Load Register | Standard — 15506 | See [Home Load Register](#edit-gateway). Hidden for a mock. |
 | Mock gateway | Off | Simulated data, no hardware. Host and port are ignored. Safe to run beside real gateways. |
+| aPowers | 1 | Mock only: 1, 2 or 3 aPowers. Each gets its own battery power, voltage and temperature (a SunSpec battery port), and the capacity and charge/discharge rates scale with the count. |
 
 **Add Gateway** (or **Add Mock Gateway**) saves it and starts polling at once.
 
@@ -113,6 +114,7 @@ refuses, because one aGate can only hold one Modbus session.
 | **Phase View** | Both | Only for split- or three-phase aGates: publish *aggregate + per-phase*, *aggregate only* or *per-phase* values. |
 | **Home Load Register** | Standard — 15506 | Which register gives home load. *Standard 15506* is documented, in 100 W steps. *High resolution 16000* is about 1 W, but undocumented and verified on one site only. The bridge checks it against 15506 every poll and uses 15506 while they disagree. Changing it changes the published Home figures, so it is logged. Hidden for a mock. |
 | **Publish this gateway to Home Assistant** | On | Whether this gateway gets its own device and entities in Home Assistant. **Off removes its entities from Home Assistant** (rather than leaving them unavailable). The same switch is in [Settings → Home Assistant](settings-home-assistant.md#publish-to-home-assistant). |
+| **aPowers** | 1 | Mock only: 1, 2 or 3. Takes effect from the next sample. Home Assistant gets each aPower's power, voltage and temperature, and removes those of an aPower taken away. A real gateway reads its aPowers from the aGate. |
 | **Battery power rating** | — | See [below](#battery-power-rating). Hidden for a mock. |
 
 **Save Changes** saves. The poll interval applies at once, without a reconnect. The timeout

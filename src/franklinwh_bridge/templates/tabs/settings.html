@@ -288,6 +288,15 @@
         <span>Mock gateway
           <span class="text-slate-500">— simulated data, no hardware (host/port ignored; safe to run alongside real gateways)</span></span>
       </label>
+      <div x-show="newGw.mock" class="mb-2">
+        <label class="text-[10px] uppercase text-slate-500 font-semibold mb-0.5 block">aPowers</label>
+        <select x-model.number="newGw.apower_count" class="form-control !py-1 !text-xs w-24">
+          <option :value="1">1</option>
+          <option :value="2">2</option>
+          <option :value="3">3</option>
+        </select>
+        <p class="text-[10px] text-slate-500 mt-0.5">Each aPower gets its own power, voltage and temperature.</p>
+      </div>
       <div x-show="formResults.gateway" role="status"
            class="mb-2 text-xs px-2 py-1 rounded border"
            :class="formResults.gateway?.ok ? 'bg-emerald-900/30 text-emerald-400 border-emerald-500/30' : 'bg-red-900/30 text-red-400 border-red-500/30'"
@@ -481,6 +490,18 @@
               <p class="text-[10px] text-slate-500 mt-0.5" x-show="editGw.home_load_source === 'high_res'">
                 Checked against 15506 every poll; falls back to 15506 while they disagree.
                 Undocumented register, verified on the reference site only.
+              </p>
+            </div>
+            <!-- A mock's number of aPowers (#296): each is a SunSpec battery port. -->
+            <div class="sm:col-span-2" x-show="editGw.mock">
+              <label class="text-[10px] uppercase text-slate-500 font-semibold mb-0.5 block">aPowers</label>
+              <select x-model.number="editGw.apower_count" class="form-control !py-1 !text-xs w-24">
+                <option :value="1">1</option>
+                <option :value="2">2</option>
+                <option :value="3">3</option>
+              </select>
+              <p class="text-[10px] text-slate-500 mt-0.5">
+                Each aPower gets its own power, voltage and temperature, here and in Home Assistant.
               </p>
             </div>
             <!-- Whether this gateway gets its own device + entities in HA.
