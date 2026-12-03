@@ -79,7 +79,7 @@ function dashboardTab() {
   // Live in-memory buffer — also outside Alpine scope to avoid Proxy arrays
   // leaking into Chart.js (Chart.js traverses array elements → Alpine proxy
   // getter fires → Chart.js re-reads → infinite recursion → stack overflow)
-  const _liveHistory = { labels: [], battery: [], grid: [], solar: [], home: [], soc: [], ambient: [], cabinet: [], mode: [], activeReserve: [], gridMode: [] };
+  const _liveHistory = { ts: [], labels: [], battery: [], grid: [], solar: [], home: [], soc: [], ambient: [], cabinet: [], mode: [], activeReserve: [], gridMode: [] };
   const MAX_LIVE_POINTS = 180;
 
   // Operating-mode colours used for both background shading and the legend
@@ -441,7 +441,7 @@ function dashboardTab() {
           // Live mode: live buffer is per-session, reset it so old gateway
           // data doesn't bleed through; then fall back to 30m for the new gw
           if (this.chartRange === 'live') {
-            _liveHistory.labels = []; _liveHistory.battery = []; _liveHistory.grid = [];
+            _liveHistory.ts = []; _liveHistory.labels = []; _liveHistory.battery = []; _liveHistory.grid = [];
             _liveHistory.solar = []; _liveHistory.home = []; _liveHistory.soc = [];
             _liveHistory.ambient = []; _liveHistory.cabinet = []; _liveHistory.mode = [];
             _liveHistory.activeReserve = []; _liveHistory.gridMode = [];
@@ -623,11 +623,13 @@ function dashboardTab() {
           _liveHistory.labels, _liveHistory.battery, _liveHistory.grid,
           _liveHistory.solar, _liveHistory.home,
           _liveHistory.soc, _liveHistory.ambient, _liveHistory.cabinet, _liveHistory.mode, _liveHistory.activeReserve, _liveHistory.gridMode,
+          [], _liveHistory.ts,
         );
         this._updateModalChart(
           _liveHistory.labels, _liveHistory.battery, _liveHistory.grid,
           _liveHistory.solar, _liveHistory.home,
           _liveHistory.soc, _liveHistory.ambient, _liveHistory.cabinet, _liveHistory.mode, _liveHistory.activeReserve, _liveHistory.gridMode,
+          [], _liveHistory.ts,
         );
         return;
       }
@@ -748,11 +750,13 @@ function dashboardTab() {
           _liveHistory.labels, _liveHistory.battery, _liveHistory.grid,
           _liveHistory.solar, _liveHistory.home,
           _liveHistory.soc, _liveHistory.ambient, _liveHistory.cabinet, _liveHistory.mode, _liveHistory.activeReserve, _liveHistory.gridMode,
+          [], _liveHistory.ts,
         );
         this._updateModalChart(
           _liveHistory.labels, _liveHistory.battery, _liveHistory.grid,
           _liveHistory.solar, _liveHistory.home,
           _liveHistory.soc, _liveHistory.ambient, _liveHistory.cabinet, _liveHistory.mode, _liveHistory.activeReserve, _liveHistory.gridMode,
+          [], _liveHistory.ts,
         );
       } else {
         this._loadMetrics();
@@ -971,6 +975,7 @@ function dashboardTab() {
       const pts = Alpine.store('app').points;
       const label = bridgeTime.time(Date.now(), true);   // bridge's zone (#79)
 
+      _liveHistory.ts.push(Date.now() / 1000);   // epoch s, for the export (#542)
       _liveHistory.labels.push(label);
       _liveHistory.battery.push(pts.battery_power_w ?? null);
       _liveHistory.grid.push(pts.grid_power_w ?? null);
@@ -984,6 +989,7 @@ function dashboardTab() {
       _liveHistory.gridMode.push(pts.grid_mode ?? null);
 
       if (_liveHistory.labels.length > MAX_LIVE_POINTS) {
+        _liveHistory.ts.shift();
         _liveHistory.labels.shift();
         _liveHistory.battery.shift();
         _liveHistory.grid.shift();
@@ -1004,11 +1010,13 @@ function dashboardTab() {
           _liveHistory.labels, _liveHistory.battery, _liveHistory.grid,
           _liveHistory.solar, _liveHistory.home,
           _liveHistory.soc, _liveHistory.ambient, _liveHistory.cabinet, _liveHistory.mode, _liveHistory.activeReserve, _liveHistory.gridMode,
+          [], _liveHistory.ts,
         );
         this._updateModalChart(
           _liveHistory.labels, _liveHistory.battery, _liveHistory.grid,
           _liveHistory.solar, _liveHistory.home,
           _liveHistory.soc, _liveHistory.ambient, _liveHistory.cabinet, _liveHistory.mode, _liveHistory.activeReserve, _liveHistory.gridMode,
+          [], _liveHistory.ts,
         );
       }
     },
@@ -1028,6 +1036,16 @@ function dashboardTab() {
       }
       const labels = src.data.labels;
       const ds = src.data.datasets;
+      // Each point's date and time to the second in the bridge's zone (#542): the
+      // chart's labels are HH:MM only. The dialog's chart can lack its timestamps
+      // until its first refresh; the card's chart has the same points then.
+      const tsOf = [src, _chart].map(c => c && c._tsRaw)
+        .find(t => t && t.length === labels.length);
+      const stamp = (i) => {
+        if (!tsOf || tsOf[i] == null) return labels[i];
+        const ms = tsOf[i] * 1000;
+        return `${bridgeTime.ymd(ms)} ${bridgeTime.time(ms, true)}`;
+      };
       let content, filename, mime;
 
       if (format === 'csv') {
@@ -1035,7 +1053,7 @@ function dashboardTab() {
         const modeData = src._modeData || [];
         const activeRes = src._activeReserveData || [];
         const rows = labels.map((l, i) =>
-          `${l},${ds[0].data[i] ?? ''},${ds[1].data[i] ?? ''},${ds[2].data[i] ?? ''},${ds[3].data[i] ?? ''},${ds[4].data[i] ?? ''},${ds[5].data[i] ?? ''},${ds[6].data[i] ?? ''},${modeData[i] ?? ''},${activeRes[i] ?? ''}`
+          `${stamp(i)},${ds[0].data[i] ?? ''},${ds[1].data[i] ?? ''},${ds[2].data[i] ?? ''},${ds[3].data[i] ?? ''},${ds[4].data[i] ?? ''},${ds[5].data[i] ?? ''},${ds[6].data[i] ?? ''},${modeData[i] ?? ''},${activeRes[i] ?? ''}`
         );
         content = header + '\n' + rows.join('\n');
         filename = `power_history_${this.chartRange}.csv`;
@@ -1044,7 +1062,7 @@ function dashboardTab() {
         const modeData = src._modeData || [];
         const activeRes = src._activeReserveData || [];
         const data = labels.map((l, i) => ({
-          time: l,
+          time: stamp(i),
           battery_w: ds[0].data[i],
           grid_w: ds[1].data[i],
           solar_w: ds[2].data[i],
