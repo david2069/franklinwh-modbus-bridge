@@ -78,6 +78,11 @@ async def resolve_broker(
                 if field not in sources and found.get(field) is not None:
                     config[field] = found[field]
                     sources[field] = "supervisor"
+            # The Supervisor's ssl flag turns TLS on; a TLS mode chosen in
+            # Settings is kept (#544).
+            if found.get("tls") and (stored.get("tls_mode") or "off") == "off":
+                config["tls_mode"] = "tls"
+                sources["tls_mode"] = "supervisor"
 
     if "host" not in sources:
         config["host"] = "localhost"

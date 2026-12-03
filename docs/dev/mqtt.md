@@ -145,8 +145,12 @@ The MQTT client id is `franklinwh_bridge_<8 hex>`, unique per install.
     the values' age, or the bridge's own `/api/status`, if you need to detect that.
 
 !!! note "TLS"
-    The MQTT Broker card stores a **TLS Mode**, but in 0.2.9 the publisher connects
-    without TLS whatever it says. Keep the broker on a trusted network.
+    Every broker connection uses the MQTT Broker card's **TLS Mode** (#544; before
+    0.2.76 it was stored but not used, so the bridge always connected in plain text):
+    `tls` checks the broker's certificate against the system's CAs, `tls_insecure`
+    encrypts without checking it. Set the port to the broker's TLS port (usually 8883).
+    As an add-on, the Supervisor's `ssl` flag for its Mosquitto turns TLS on when TLS
+    Mode is `off`. There is no client certificate or custom CA setting.
 
 ## Command topics
 

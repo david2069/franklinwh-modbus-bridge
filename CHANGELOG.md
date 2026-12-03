@@ -13,6 +13,15 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Fixed
+- **MQTT TLS Mode is used** (#544). It was saved and shown in Settings, but no broker connection
+  used it, so the bridge always connected in plain text, including the broker password. Now every
+  connection uses it:
+  - `tls` checks the broker's certificate; `tls_insecure` encrypts without checking it.
+  - This covers the publisher, the namespace move, Unpublish, the stale-discovery sweep and the
+    device clean-up.
+  - As an add-on, the Supervisor's `ssl` flag turns TLS on when TLS Mode is `off`.
+
 ## [0.2.75] — 2026-12-04
 
 ### Added

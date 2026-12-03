@@ -101,13 +101,9 @@ async def sweep_broker(publisher: Any) -> int:
         return 0
     retained: dict[str, bytes] = {}
     try:
-        async with aiomqtt.Client(
-            hostname=publisher._host,
-            port=publisher._port,
-            username=publisher._username,
-            password=publisher._password,
+        async with aiomqtt.Client(**publisher.client_args(
             identifier=f"{publisher._client_id}_sweep",
-        ) as client:
+        )) as client:
             await client.subscribe(f"{publisher.discovery_prefix}/+/+/config")
 
             async def collect() -> None:
@@ -147,13 +143,9 @@ async def clear_device_topics(publisher: Any, short_id: str, known: set[str]) ->
     base = f"{publisher.topic_prefix}/{short_id}/"
     retained: set[str] = set()
     try:
-        async with aiomqtt.Client(
-            hostname=publisher._host,
-            port=publisher._port,
-            username=publisher._username,
-            password=publisher._password,
+        async with aiomqtt.Client(**publisher.client_args(
             identifier=f"{publisher._client_id}_clear_{short_id}",
-        ) as client:
+        )) as client:
             await client.subscribe(f"{base}#")
 
             async def collect() -> None:
