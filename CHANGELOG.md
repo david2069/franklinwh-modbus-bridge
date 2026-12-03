@@ -13,6 +13,8 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+## [0.2.75] — 2026-12-04
+
 ### Added
 - **Published on PyPI** as `franklinwh-modbus-bridge`. A release tag builds and uploads it by
   PyPI trusted publishing; the first upload is 0.2.74.

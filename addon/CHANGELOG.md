@@ -7,6 +7,15 @@ The developer changelog, with every change in detail, is
 [CHANGELOG.md](https://github.com/david2069/franklinwh-modbus-bridge/blob/main/CHANGELOG.md)
 in the repository.
 
+## 0.2.75 — 2026-12-04
+
+### Changed
+- **Battery values the aGate doesn't report now show as *unknown* instead of 0.** On current aGate
+  firmware this covers battery temperature, battery current, and each battery's power, voltage and
+  temperature. Home Assistant shows them as *unknown*, and the bridge's own pages show `--`.
+- Updated the Modbus library (`franklinwh-modbus`) to 0.15.0. Polling, battery commands and modes work
+  as before.
+
 ## 0.2.74 — 2026-11-26
 
 ### Fixed
