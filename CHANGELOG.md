@@ -14,6 +14,10 @@ lands, not backfilled later.
 ## [Unreleased]
 
 ### Fixed
+- **Power History export has the date and the seconds** (#542). The CSV `Time` column and the JSON `time`
+  field held the chart's HH:MM label, so a day's export had no date and repeated minutes. They now hold
+  each point's `YYYY-MM-DD HH:MM:SS` in the bridge's time zone, for stored ranges and Live alike, from the
+  card or the expanded chart.
 - **The aGate's all-zero start-up frame isn't shown, recorded or sent to HA** (#541; DC's rule, #309).
   After a reboot or reconnect the aGate reports SoC and every power flow as 0 for a minute or more, and
   the dashboard, history and HA showed it as *battery 0 %, nothing flowing*. Now a poll where SoC, grid,
