@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from unittest.mock import MagicMock
 
-from franklinwh_bridge.modbus.poller import ModbusPoller, is_startup_frame
+from franklinwh_bridge.modbus.poller import ModbusPoller, is_garbled_frame, is_startup_frame
 from franklinwh_bridge.modbus.sample import Sample, SampleBus
 
 ZERO = {"soc": 0, "grid_power_w": 0, "ac_power_w": 0, "battery_power_w": 0, "home_load_ext": 0}
@@ -73,3 +73,29 @@ async def test_a_failed_poll_is_still_published():
     p = ModbusPoller(controller=MagicMock(), sample_bus=bus, gateway_id="gw", poll_interval=0)
     await p._publish(Sample.now("gw", {}, "error"))
     assert len(got) == 1
+
+
+def test_soc_outside_0_100_is_garbled():
+    assert is_garbled_frame({**REAL, "soc": 30066})
+    assert is_garbled_frame({**REAL, "soc": -1})
+    assert not is_garbled_frame(REAL)
+    assert not is_garbled_frame({**REAL, "soc": 100})
+    assert not is_garbled_frame({**REAL, "soc": None})
+
+
+async def test_a_garbled_frame_is_not_published(caplog):
+    # 4 Dec 2026: a phone alert said "OFF-GRID ... SoC 30066%".
+    bus = SampleBus()
+    got: list[Sample] = []
+
+    async def on_sample(s):
+        got.append(s)
+
+    bus.subscribe(on_sample)
+    p = ModbusPoller(controller=MagicMock(), sample_bus=bus, gateway_id="gw", poll_interval=0)
+    await p._publish(Sample.now("gw", {**REAL, "soc": 30066,
+                                       "connection_state": "Disconnected"}, "ok"))
+    assert got == []
+    assert any("garbled frame" in r.getMessage() for r in caplog.records)
+    await p._publish(Sample.now("gw", dict(REAL), "ok"))
+    assert [s.points["soc"] for s in got] == [91]

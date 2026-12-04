@@ -98,6 +98,14 @@ def is_startup_frame(points: dict[str, Any]) -> bool:
     return all(v is not None for v in vals) and all(float(v) == 0 for v in vals)
 
 
+def is_garbled_frame(points: dict[str, Any]) -> bool:
+    """SoC read outside 0-100 %: a garbled frame, not a reading. One gave a phone
+    alert "OFF-GRID ... SoC 30066%" (4 Dec 2026); its other values can't be trusted
+    either, so the whole frame is held back like a start-up frame."""
+    soc = points.get("soc")
+    return isinstance(soc, (int, float)) and not 0 <= soc <= 100
+
+
 # Read once at startup — static device info and ratings
 STARTUP_METHODS = [
     "read_nameplate",
@@ -1056,7 +1064,7 @@ class ModbusPoller:
         logger.info("Poller stopped")
 
     async def _publish(self, sample: Sample) -> None:
-        """Publish a poll's sample, except an all-zero start-up frame (#541).
+        """Publish a poll's sample, except an all-zero start-up frame (#541) or a garbled one.
 
         Held back like DC (#309): not recorded or sent to HA, so history and HA
         never get a 0 % / 0 W that wasn't a reading. Logged once per run.
@@ -1068,6 +1076,11 @@ class ModbusPoller:
                     "Gateway %s: aGate reconnecting: it reports all zeros (start-up frame) "
                     "— not recorded or published until real readings return",
                     self._gateway_id)
+            return
+        if sample.quality != "error" and is_garbled_frame(sample.points):
+            logger.warning(
+                "Gateway %s: garbled frame (SoC %s %%) — not recorded, published or "
+                "used for notifications", self._gateway_id, sample.points.get("soc"))
             return
         if self._starting_since is not None and sample.quality != "error":
             logger.info("Gateway %s: aGate readings returned after %.0f s of start-up frames",

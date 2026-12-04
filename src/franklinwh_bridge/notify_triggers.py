@@ -23,6 +23,7 @@ import contextlib
 import json
 import logging
 import time
+from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -38,6 +39,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 CONFIG_KEY = "notify.triggers"
+TITLE = "FranklinWH Modbus Bridge"
 #: "Solar won't fill the battery today" is checked from this hour (site time).
 SOLAR_SHORT_FROM_HOUR = 10
 #: app_config: the last clean stop ({ts, version}), read once by the next start.
@@ -113,6 +115,10 @@ EVENTS = (
     Event("trigger_test", "FranklinWH — test",
           "This is a test notification from the trigger engine."),
 )
+#: Every title names this bridge, as its other notices do ("FranklinWH Modbus Bridge: health
+#: green"), so a phone with both bridges tells them apart (owner, 2026-12-04).
+EVENTS = tuple(replace(e, title=f"{TITLE}: {e.title.removeprefix('FranklinWH').lstrip(' —')}")
+               for e in EVENTS)
 
 
 # ── config ───────────────────────────────────────────────────
