@@ -158,6 +158,17 @@ async def test_pause_is_refused_while_a_battery_command_runs(db, reg):
     assert (await ctl.status("gw1"))["state"] == "on"
 
 
+async def test_status_says_a_battery_command_runs(db, reg):
+    # The Edit dialog reads this before pausing, so a refusal logs no 409 (#555).
+    reg.instances["gw1"] = FakeInstance(active=True)
+    ctl = ModbusClientControl(db, reg)
+    assert (await ctl.status("gw1"))["command_running"] is True
+    rows = await ctl.status_all()
+    assert [g["command_running"] for g in rows if g["gateway_id"] == "gw1"] == [True]
+    reg.instances["gw1"] = FakeInstance(active=False)
+    assert (await ctl.status("gw1"))["command_running"] is False
+
+
 async def test_release_and_pause(db, reg):
     inst = FakeInstance(active=True)
     reg.instances["gw1"] = inst

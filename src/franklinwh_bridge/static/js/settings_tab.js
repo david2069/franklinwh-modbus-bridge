@@ -1385,6 +1385,14 @@ function settingsTab() {
       }
       this.gwBusy = true;
       try {
+        // Check first, so a refusal is shown without a 409 in the console (#555).
+        const st = release ? null
+          : await fetchJSON(`api/gateways/${encodeURIComponent(gwId)}/modbus/client`);
+        if (st?.command_running) {
+          this.gwPauseResult = { ok: false, refused: true,
+            msg: `Not paused: A battery command is running on ${st.name}: Release it first` };
+          return;
+        }
         const data = await fetchJSON(`api/gateways/${encodeURIComponent(gwId)}/modbus/client/pause`,
           { method: 'POST', body: JSON.stringify(body) });
         if (data && data.state === 'paused') {

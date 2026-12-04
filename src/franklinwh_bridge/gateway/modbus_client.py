@@ -86,11 +86,13 @@ class ModbusClientControl:
     async def status(self, gw_id: str) -> dict[str, Any]:
         row = await self._row(gw_id)
         return {"gateway_id": gw_id, "name": row.get("name") or gw_id,
-                **client_state(row, self._running(gw_id))}
+                **client_state(row, self._running(gw_id)),
+                "command_running": _command_running(self._registry.get(gw_id))}
 
     async def status_all(self) -> list[dict[str, Any]]:
         return [{"gateway_id": r["id"], "name": r.get("name") or r["id"],
-                 **client_state(r, self._running(r["id"]))}
+                 **client_state(r, self._running(r["id"])),
+                 "command_running": _command_running(self._registry.get(r["id"]))}
                 for r in await get_gateways(self._db)]
 
     # ── actions ───────────────────────────────────────────────
