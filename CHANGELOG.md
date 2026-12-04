@@ -32,7 +32,7 @@ lands, not backfilled later.
 - **No alert from a garbled frame; alert titles name the bridge** (#552). A frame with SoC outside 0–100 %
   (one gave a phone alert "OFF-GRID … SoC 30066%") is held back like a start-up frame: not recorded,
   published or used for notifications, and logged as garbled. Every notification title now starts with
-  "Modbus Bridge:".
+  "FranklinWH Modbus Bridge:" (e.g. "FranklinWH Modbus Bridge: off-grid"), as its other notices.
 - **Battery 2 and 3 entities reach Home Assistant.** The publisher kept every gateway at one battery port, so
   per-battery entities for a second or third aPower were never published: neither a mock's nor a real
   multi-aPower site's. They now follow the port count each poll reports. A port that goes away is removed

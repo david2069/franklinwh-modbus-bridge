@@ -39,7 +39,7 @@ async def test_off_grid_goes_to_every_enabled_device_with_its_figures(client, tr
                                         "wh_available": 6800, "home_load_ext": 1200})
     await trg.on_points("gw1", "Shed", {"connection_state": "Disconnected"})
     body = json.loads(pixel.calls.last.request.content)
-    assert body["title"] == "Modbus Bridge: FranklinWH off-grid"
+    assert body["title"] == "FranklinWH Modbus Bridge: off-grid"
     assert body["message"] == ("Gateway went OFF-GRID [Shed] — running on battery: SoC 40%, "
                                "stored 6.8 kWh, home 1.2 kW — about 5 h 40 min left at "
                                "current usage.")
@@ -96,7 +96,7 @@ async def test_send_test(client, trg):  # noqa: F811
     await _add_phone(client)
     r = await client.post("/api/notify/triggers/test", json={})
     assert r.status_code == 200 and r.json()["delivered"] == 1
-    assert json.loads(pixel.calls.last.request.content)["title"] == "Modbus Bridge: FranklinWH — test"
+    assert json.loads(pixel.calls.last.request.content)["title"] == "FranklinWH Modbus Bridge: test"
 
 
 @respx.mock
@@ -110,3 +110,11 @@ async def test_bridge_started_then_restarted_after_a_clean_stop(client, trg):  #
     await trg.bridge_up("0.2.67")
     msg = json.loads(pixel.calls.last.request.content)["message"]
     assert msg.startswith("Bridge restarted (v0.2.67, updated from 0.2.66) after ")
+
+
+def test_every_trigger_title_names_the_bridge():
+    # As the bridge's other notices ("FranklinWH Modbus Bridge: health green"), 4 Dec 2026.
+    from franklinwh_bridge.notify_triggers import EVENTS
+    for e in EVENTS:
+        assert e.title.startswith("FranklinWH Modbus Bridge: "), e.title
+        assert "FranklinWH" not in e.title.removeprefix("FranklinWH Modbus Bridge"), e.title
