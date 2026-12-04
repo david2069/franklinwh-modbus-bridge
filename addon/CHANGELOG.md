@@ -7,6 +7,31 @@ The developer changelog, with every change in detail, is
 [CHANGELOG.md](https://github.com/david2069/franklinwh-modbus-bridge/blob/main/CHANGELOG.md)
 in the repository.
 
+## 0.2.76 — 2026-12-05
+
+### Added
+- **Pause a gateway's Modbus connection.** Settings → Edit gateway → **Pause…** disconnects from the aGate
+  for 15 min, 30 min, 1 h or until a time (at most 24 h), so another Modbus client can use it. The bridge
+  reconnects by itself at the end, or press **Resume now**. A pause lasts across a restart and is refused
+  while a battery command runs (**Release and pause** releases it first). A scheduled battery command
+  due during a pause is logged as missed and isn't run afterwards.
+- **A mock gateway can have 1, 2 or 3 aPowers** (Add/Edit gateway → **aPowers**).
+
+### Changed
+- Updated the Modbus library (`franklinwh-modbus`) to 0.16.0. Polling, battery commands and modes work
+  as before.
+
+### Fixed
+- **No phone alert from a garbled reading** (one said "SoC 30066%"). Such a reading is dropped and logged.
+  Every notification title now starts with "FranklinWH Modbus Bridge:".
+- **The aGate's all-zero start-up reading isn't shown, recorded or sent to Home Assistant** after a
+  reboot or reconnect.
+- **MQTT TLS Mode is used.** It was saved but every broker connection was plain text, including the
+  password. As an add-on, the broker's `ssl` setting turns TLS on.
+- **Battery 2 and 3 entities reach Home Assistant** on a site with more than one aPower.
+- **Power History export has the date and seconds** in its time column.
+- The Edit gateway dialog no longer logs console errors when it closes.
+
 ## 0.2.75 — 2026-12-04
 
 ### Changed
