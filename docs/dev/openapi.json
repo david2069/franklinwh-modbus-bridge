@@ -6944,6 +6944,316 @@
         }
       }
     },
+    "/api/gateways/{gw_id}/modbus/client": {
+      "get": {
+        "tags": [
+          "modbus-client"
+        ],
+        "summary": "Client Status",
+        "operationId": "client_status_api_gateways__gw_id__modbus_client_get",
+        "parameters": [
+          {
+            "name": "gw_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gw Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gateways/{gw_id}/modbus/client/pause": {
+      "post": {
+        "tags": [
+          "modbus-client"
+        ],
+        "summary": "Client Pause",
+        "operationId": "client_pause_api_gateways__gw_id__modbus_client_pause_post",
+        "parameters": [
+          {
+            "name": "gw_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gw Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gateways/{gw_id}/modbus/client/resume": {
+      "post": {
+        "tags": [
+          "modbus-client"
+        ],
+        "summary": "Client Resume",
+        "operationId": "client_resume_api_gateways__gw_id__modbus_client_resume_post",
+        "parameters": [
+          {
+            "name": "gw_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gw Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/gateways/{gw_id}/modbus/client/restart": {
+      "post": {
+        "tags": [
+          "modbus-client"
+        ],
+        "summary": "Client Restart",
+        "operationId": "client_restart_api_gateways__gw_id__modbus_client_restart_post",
+        "parameters": [
+          {
+            "name": "gw_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gw Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RestartRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/modbus/client": {
+      "get": {
+        "tags": [
+          "modbus-client"
+        ],
+        "summary": "All Status",
+        "operationId": "all_status_api_modbus_client_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/modbus/client/pause": {
+      "post": {
+        "tags": [
+          "modbus-client"
+        ],
+        "summary": "All Pause",
+        "operationId": "all_pause_api_modbus_client_pause_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/modbus/client/resume": {
+      "post": {
+        "tags": [
+          "modbus-client"
+        ],
+        "summary": "All Resume",
+        "operationId": "all_resume_api_modbus_client_resume_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/modbus/client/restart": {
+      "post": {
+        "tags": [
+          "modbus-client"
+        ],
+        "summary": "All Restart",
+        "operationId": "all_restart_api_modbus_client_restart_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RestartRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health/report": {
       "get": {
         "tags": [
@@ -10410,6 +10720,13 @@
             "type": "boolean",
             "title": "Publish To Ha",
             "default": true
+          },
+          "apower_count": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Apower Count",
+            "default": 1
           }
         },
         "additionalProperties": false,
@@ -10603,6 +10920,19 @@
               }
             ],
             "title": "Home Load Source"
+          },
+          "apower_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apower Count"
           }
         },
         "additionalProperties": false,
@@ -11599,6 +11929,51 @@
         ],
         "title": "PasswordChange"
       },
+      "PauseRequest": {
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "default": ""
+          },
+          "release_force": {
+            "type": "boolean",
+            "title": "Release Force",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PauseRequest"
+      },
       "PicsUpdateRequest": {
         "properties": {
           "model_id": {
@@ -11995,6 +12370,18 @@
           "elapsed_s"
         ],
         "title": "ReaderResult"
+      },
+      "RestartRequest": {
+        "properties": {
+          "release_force": {
+            "type": "boolean",
+            "title": "Release Force",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RestartRequest"
       },
       "ScanRequest": {
         "properties": {

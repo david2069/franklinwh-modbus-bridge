@@ -37,6 +37,7 @@ from franklinwh_bridge.api.ha_api import router as ha_router
 from franklinwh_bridge.api.health import register_component
 from franklinwh_bridge.api.health import router as health_router
 from franklinwh_bridge.api.health_report_api import router as health_report_router
+from franklinwh_bridge.api.modbus_client_api import router as modbus_client_router
 from franklinwh_bridge.api.modules_api import require_module
 from franklinwh_bridge.api.modules_api import router as modules_router
 from franklinwh_bridge.api.mqtt_api import router as mqtt_router
@@ -73,6 +74,7 @@ from franklinwh_bridge.gateway.energy_totals import EnergyTotals
 from franklinwh_bridge.gateway.fixed_charges import FixedChargesStore
 from franklinwh_bridge.gateway.ha import HaRegistry
 from franklinwh_bridge.gateway.health import HealthChecker
+from franklinwh_bridge.gateway.modbus_client import ModbusClientControl
 from franklinwh_bridge.gateway.registry import GatewayRegistry
 from franklinwh_bridge.gateway.scheduler import ScheduleEngine
 from franklinwh_bridge.gateway.scheduler_sensors import battery_to_full_kwh
@@ -1020,6 +1022,17 @@ async def lifespan(app: FastAPI):
 
     app.state.sync_mqtt_devices = sync_mqtt_devices
 
+    # ── Modbus client pause / resume / restart (#554) ─────────
+    async def _client_started(gw_id: str) -> None:
+        """As a Start: bind the gateway to MQTT again (the gateways API's hook)."""
+        if gw_id == gateway_id:
+            asyncio.create_task(wire_default_gateway())
+        await sync_mqtt_devices()
+
+    modbus_client = ModbusClientControl(db, registry, schedule_engine,
+                                        on_started=_client_started, ha=ha_registry)
+    app.state.modbus_client = modbus_client
+
     def _mqtt_devices_out_of_sync(rows: dict[str, dict]) -> bool:
         """Any opted-in extra gateway whose device info is known but whose MQTT
         registration is missing or bound to a replaced instance."""
@@ -1081,6 +1094,11 @@ async def lifespan(app: FastAPI):
             await schedule_engine.start()
         except Exception as exc:
             logger.error("Schedule engine start failed: %s", exc)
+
+        try:
+            await modbus_client.start()
+        except Exception as exc:
+            logger.error("Modbus client pause control start failed: %s", exc)
 
         try:
             # As an add-on, the HA we run under is an entity source with no
@@ -1258,6 +1276,7 @@ async def lifespan(app: FastAPI):
 
     # 1. Stop the schedule engine (so it can't re-dispatch during teardown),
     #    then the health checker.
+    await modbus_client.stop()
     await schedule_engine.stop()
     await alert_monitor.stop()
     await alert_delivery.stop()
@@ -1408,6 +1427,7 @@ app.include_router(disclaimer_router)
 app.include_router(users_router)  # admin-only via its own require_role dep
 app.include_router(alerts_router)  # GET any signed-in role; ack admin-only (#324)
 app.include_router(notify_router)  # reads any signed-in role; changes admin-only
+app.include_router(modbus_client_router)  # admin-only via its own require_role dep (#554)
 app.include_router(health_report_router)  # reads any signed-in role; run/switch admin-only
 app.include_router(diagnostics_router)  # admin-only via its own require_role dep (#342)
 app.include_router(support_router)  # admin-only via its own require_role dep

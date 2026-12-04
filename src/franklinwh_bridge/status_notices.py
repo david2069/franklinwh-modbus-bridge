@@ -73,6 +73,13 @@ def paused_text(name: str, by: str) -> tuple[str, str]:
             "until someone presses Start.")
 
 
+def pause_text(name: str, by: str, until: float, reason: str) -> tuple[str, str]:
+    why = f" ({reason})" if reason else ""
+    return (f"{NOTIFICATION_TITLE}: {name} paused",
+            f"The Modbus client of {name} is paused until {site_time(until)}{why}, by {by}: "
+            "no connection to the aGate. It resumes by itself then, or on Resume.")
+
+
 def resumed_text(name: str, by: str) -> tuple[str, str]:
     return (f"{NOTIFICATION_TITLE}: {name} polling",
             f"Polling of {name} has started (by {by}).")

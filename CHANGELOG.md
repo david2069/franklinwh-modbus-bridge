@@ -23,6 +23,13 @@ lands, not backfilled later.
   - **Not used yet:** this bridge doesn't use the library's 17000 dispatch. A per-gateway opt-in is planned.
 
 ### Added
+- **Pause a gateway's Modbus client** (#554). Edit gateway → **Pause…** closes the connection to the aGate
+  for 15 min, 30 min, 1 h or until a time (at most 24 h), with a reason, and reconnects by itself at the end;
+  **Resume now** ends it early. It lasts across a bridge restart, is refused while a battery command runs
+  (**Release and pause** releases it first), and a scheduled battery command due meanwhile is recorded as
+  missed, not run when the pause ends. API (shared with the Direct Connect bridge):
+  `/api/gateways/{id}/modbus/client` and `/api/modbus/client` (every gateway), with pause, resume and
+  restart; CLI `bridge gateway pause|resume`. Scheduler actions and HA entities follow in Phase 2.
 - **A mock gateway can have 1, 2 or 3 aPowers** (owner 2026-12-04, #296). It's set with **aPowers** on Add/Edit
   gateway, or `apower_count` in the API, and stored with the gateway (migration 71). Each aPower is a SunSpec
   battery port with its own power, voltage and temperature. The battery capacity and charge/discharge rates

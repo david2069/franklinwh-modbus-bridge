@@ -342,6 +342,9 @@
                      not only in the pop-up; hover for the reason. -->
                 <span x-show="gw.serial_refused" data-testid="gw-serial-refused" :title="gw.serial_refused"
                       class="text-[9px] uppercase font-semibold ml-1 px-1 py-0.5 rounded bg-red-500/20 text-red-300">serial refused</span>
+                <span x-show="gwPaused(gw)" data-testid="gw-paused-chip" :title="gwPausedText(gw)"
+                      class="text-[9px] uppercase font-semibold ml-1 px-1 py-0.5 rounded bg-amber-500/20 text-amber-300"
+                      x-text="gwPaused(gw) ? 'paused until ' + bridgeTime.time(gw.pause_until * 1000) : ''"></span>
                 <span x-show="gw.description && gw.health !== 'unconfigured'" class="text-[10px] text-slate-600 ml-1" x-text="'— ' + gw.description"></span>
               </td>
               <td class="font-mono" :class="gw.health === 'unconfigured' ? 'text-amber-400' : 'text-slate-400'"
@@ -601,6 +604,49 @@
                       :title="gwRow(editGw?.id)?.polling ? 'Stop polling and close the Modbus connection. Stays stopped after a bridge restart.' : 'Start polling'"
                       class="btn btn-sm btn-secondary !py-1 !text-xs"
                       x-text="gwRow(editGw?.id)?.polling ? 'Stop polling' : 'Start polling'"></button>
+              <button x-show="gwRunning(gwRow(editGw?.id)) && !gwPaused(gwRow(editGw?.id))" @click="openPauseGw()"
+                      :disabled="gwBusy" data-testid="edit-gw-pause"
+                      title="Close the Modbus connection for a while, e.g. for a test with another client. It resumes by itself."
+                      class="btn btn-sm btn-secondary !py-1 !text-xs">Pause…</button>
+            </div>
+
+            <!-- Modbus client pause (#554): status, form and result stay in this dialog -->
+            <div x-show="gwPaused(gwRow(editGw?.id))" data-testid="edit-gw-paused"
+                 class="flex flex-wrap items-center gap-2 text-xs rounded p-2 mb-2 bg-amber-500/10 border border-amber-500/30 text-amber-300">
+              <span x-text="gwPausedText(gwRow(editGw?.id)) + '. No connection to the aGate.'"></span>
+              <button @click="resumeGw(editGw?.id)" :disabled="gwBusy" data-testid="edit-gw-resume"
+                      class="btn btn-sm btn-secondary !py-1 !text-xs">Resume now</button>
+            </div>
+            <div x-show="gwPause.open" data-testid="edit-gw-pause-form"
+                 class="text-xs rounded p-2 mb-2 bg-slate-900/50 border border-slate-700 space-y-2">
+              <div class="text-slate-400">Pause the Modbus client: the bridge closes its connection to the aGate and
+                reconnects by itself at the end. A scheduled battery command due meanwhile is recorded as missed.</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="text-slate-400" for="gw-pause-for">For</label>
+                <select id="gw-pause-for" x-model="gwPause.minutes" class="form-control !py-1 !text-xs w-auto">
+                  <option value="15">15 min</option>
+                  <option value="30">30 min</option>
+                  <option value="60">1 h</option>
+                  <option value="until">until…</option>
+                </select>
+                <input x-show="gwPause.minutes === 'until'" type="datetime-local" x-model="gwPause.until"
+                       aria-label="Pause until" class="form-control !py-1 !text-xs w-auto">
+              </div>
+              <input type="text" x-model="gwPause.reason" maxlength="200" placeholder="Reason (optional)"
+                     aria-label="Reason" class="form-control !py-1 !text-xs w-full">
+              <div class="flex justify-end gap-2">
+                <button @click="gwPause.open = false" class="btn btn-sm btn-secondary !py-1 !text-xs">Cancel</button>
+                <button @click="pauseGw(editGw?.id)" :disabled="gwBusy" data-testid="edit-gw-pause-go"
+                        class="btn btn-sm btn-primary !py-1 !text-xs">Pause</button>
+              </div>
+            </div>
+            <div x-show="gwPauseResult" role="status" data-testid="edit-gw-pause-result"
+                 class="flex flex-wrap items-center gap-2 text-xs rounded p-2 mb-2 bg-slate-900/50"
+                 :class="gwPauseResult?.ok ? 'text-emerald-400' : 'text-red-400'">
+              <span x-text="gwPauseResult?.msg"></span>
+              <button x-show="gwPauseResult?.refused" @click="pauseGw(editGw?.id, true)" :disabled="gwBusy"
+                      data-testid="edit-gw-release-pause"
+                      class="btn btn-sm btn-secondary !py-1 !text-xs">Release and pause</button>
             </div>
 
             <!-- Test result -->
