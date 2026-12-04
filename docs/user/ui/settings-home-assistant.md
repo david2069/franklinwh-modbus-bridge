@@ -103,6 +103,8 @@ is also a line in the [app log](logs.md), sent or not.
 | Battery SoC reaches *n* % | Off (100 %) | The SoC reaches the number. Once per crossing. |
 | Solar won't fill the battery today | Off | From 10:00, when the forecast solar left today is less than the room left in the battery to 100 %, while it is daylight and the solar is still generating. At most once a day per gateway. Ours, not in the Direct Connect bridge. Needs the solar forecast set up. |
 | Bridge started / restarted / stopped | On | The bridge starts (sent about 30 s after the start; *restarted* after a clean stop, with how long it was down and the version it was updated from), and when it stops. |
+| Operating mode changed | On | The aGate's operating mode changes, from any source (the FranklinWH app, Storm Hedge, a schedule, the bridge), e.g. *Self-Consumption → Emergency Backup*. Not sent when either reading is unknown. Same as the Direct Connect bridge's. |
+| Active reserve changed | Off | The active mode's reserve changes, e.g. *20 % → 100 % (Emergency Backup)*. Ours, not in the Direct Connect bridge. |
 | **Scheduler:** Run failed | On | A schedule's run fails (the *Schedule failed* alert). |
 | Run missed | On | A run's whole window passed while the bridge or the gateway was down. |
 | Run aborted (stopped, deferred or ended early) | Off | A run is stopped, released, deferred because the gateway is under manual control, ends on an exit condition, or its dispatch ends before the window does. |

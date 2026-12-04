@@ -13,6 +13,13 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Added
+- **Operating mode and active reserve changes are logged and can notify** (#559). A change made anywhere
+  (the FranklinWH app, Storm Hedge, a schedule) is a WARNING line, "Operating mode changed: A → B" or
+  "Active reserve changed: a% → b% (mode)", and an event row. Two notification rows: **Operating mode
+  changed** (on, as the Direct Connect bridge's) and **Active reserve changed** (off, ours). Neither fires
+  on the first poll after a start or when a reading is unknown.
+
 ## [0.2.76] — 2026-12-05
 
 ### Changed
