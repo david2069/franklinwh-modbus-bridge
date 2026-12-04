@@ -1385,7 +1385,7 @@ function settingsTab() {
       }
       this.gwBusy = true;
       try {
-        const data = await fetchJSON(`api/gateways/${encodeURIComponent(gwId)}/modbus-client/pause`,
+        const data = await fetchJSON(`api/gateways/${encodeURIComponent(gwId)}/modbus/client/pause`,
           { method: 'POST', body: JSON.stringify(body) });
         if (data && data.state === 'paused') {
           this.gwPause.open = false;
@@ -1404,7 +1404,7 @@ function settingsTab() {
     async resumeGw(gwId) {
       this.gwBusy = true;
       try {
-        const data = await fetchJSON(`api/gateways/${encodeURIComponent(gwId)}/modbus-client/resume`, { method: 'POST' });
+        const data = await fetchJSON(`api/gateways/${encodeURIComponent(gwId)}/modbus/client/resume`, { method: 'POST' });
         const ok = !!(data && data.state && data.state !== 'paused');
         this.gwPauseResult = { ok, msg: ok ? 'Resumed: reconnecting to the aGate.'
           : 'Not resumed: ' + (data?.detail || data?.error || 'unknown') };

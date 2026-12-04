@@ -3,11 +3,11 @@
 The shape is shared with the Direct Connect bridge (#1024) and modbus-bridge (#1), so a
 roll-call script can pause all the bridges and check they are paused:
 
-- ``GET  …/modbus-client`` → ``{state: on|paused|off, until, reason, by}``
-- ``POST …/modbus-client/pause {minutes | until, reason, release_force}``
-- ``POST …/modbus-client/resume`` and ``…/restart {release_force}``
+- ``GET  …/modbus/client`` → ``{state: on|paused|off, until, reason, by}``
+- ``POST …/modbus/client/pause {minutes | until, reason, release_force}``
+- ``POST …/modbus/client/resume`` and ``…/restart {release_force}``
 
-``/api/gateways/{id}/modbus-client…`` acts on one gateway; ``/api/modbus/client…`` on
+``/api/gateways/{id}/modbus/client…`` acts on one gateway; ``/api/modbus/client…`` on
 every gateway, with a result per gateway. Admin only.
 """
 
@@ -97,23 +97,23 @@ async def _each(ctl: ModbusClientControl, fn, *args: Any) -> dict:
 # ── one gateway ───────────────────────────────────────────────
 
 
-@router.get("/gateways/{gw_id}/modbus-client", dependencies=[_ADMIN])
+@router.get("/gateways/{gw_id}/modbus/client", dependencies=[_ADMIN])
 async def client_status(gw_id: str, request: Request):
     return await _one(_control(request).status, gw_id)
 
 
-@router.post("/gateways/{gw_id}/modbus-client/pause")
+@router.post("/gateways/{gw_id}/modbus/client/pause")
 async def client_pause(gw_id: str, body: PauseRequest, request: Request, user: dict = _ADMIN):
     return await _one(_control(request).pause, gw_id, body.end_ts(), body.reason, _by(user),
                       body.release_force)
 
 
-@router.post("/gateways/{gw_id}/modbus-client/resume")
+@router.post("/gateways/{gw_id}/modbus/client/resume")
 async def client_resume(gw_id: str, request: Request, user: dict = _ADMIN):
     return await _one(_control(request).resume, gw_id, _by(user))
 
 
-@router.post("/gateways/{gw_id}/modbus-client/restart")
+@router.post("/gateways/{gw_id}/modbus/client/restart")
 async def client_restart(gw_id: str, request: Request, user: dict = _ADMIN,
                          body: RestartRequest | None = None):
     return await _one(_control(request).restart, gw_id, _by(user),

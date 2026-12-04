@@ -28,7 +28,7 @@ lands, not backfilled later.
   **Resume now** ends it early. It lasts across a bridge restart, is refused while a battery command runs
   (**Release and pause** releases it first), and a scheduled battery command due meanwhile is recorded as
   missed, not run when the pause ends. API (shared with the Direct Connect bridge):
-  `/api/gateways/{id}/modbus-client` and `/api/modbus/client` (every gateway), with pause, resume and
+  `/api/gateways/{id}/modbus/client` and `/api/modbus/client` (every gateway), with pause, resume and
   restart; CLI `bridge gateway pause|resume`. Scheduler actions and HA entities follow in Phase 2.
 - **A mock gateway can have 1, 2 or 3 aPowers** (owner 2026-12-04, #296). It's set with **aPowers** on Add/Edit
   gateway, or `apower_count` in the API, and stored with the gateway (migration 71). Each aPower is a SunSpec

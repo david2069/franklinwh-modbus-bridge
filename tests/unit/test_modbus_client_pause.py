@@ -232,13 +232,13 @@ async def client(db, reg):
 
 
 async def test_api_pause_status_resume(client):
-    r = await client.post("/api/gateways/gw1/modbus-client/pause",
+    r = await client.post("/api/gateways/gw1/modbus/client/pause",
                           json={"minutes": 30, "reason": "G2b"})
     assert r.status_code == 200 and r.json()["state"] == "paused"
-    body = (await client.get("/api/gateways/gw1/modbus-client")).json()
+    body = (await client.get("/api/gateways/gw1/modbus/client")).json()
     assert {k: body[k] for k in ("state", "reason", "by")} == {
         "state": "paused", "reason": "G2b", "by": "owner"}
-    assert (await client.post("/api/gateways/gw1/modbus-client/resume")).json()["state"] == "on"
+    assert (await client.post("/api/gateways/gw1/modbus/client/resume")).json()["state"] == "on"
 
 
 async def test_api_all_gateways(client):
@@ -252,13 +252,13 @@ async def test_api_all_gateways(client):
 
 async def test_api_errors(client, reg):
     reg.instances["gw1"] = FakeInstance(active=True)
-    r = await client.post("/api/gateways/gw1/modbus-client/pause", json={"minutes": 5})
+    r = await client.post("/api/gateways/gw1/modbus/client/pause", json={"minutes": 5})
     assert r.status_code == 409 and "Release it first" in r.json()["detail"]
-    r = await client.post("/api/gateways/nope/modbus-client/pause", json={"minutes": 5})
+    r = await client.post("/api/gateways/nope/modbus/client/pause", json={"minutes": 5})
     assert r.status_code == 404
-    r = await client.post("/api/gateways/gw2/modbus-client/pause", json={"minutes": 5000})
+    r = await client.post("/api/gateways/gw2/modbus/client/pause", json={"minutes": 5000})
     assert r.status_code == 422
-    r = await client.post("/api/gateways/gw2/modbus-client/pause",
+    r = await client.post("/api/gateways/gw2/modbus/client/pause",
                           json={"minutes": 5, "until": time.time() + 60})
     assert r.status_code == 422
 

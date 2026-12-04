@@ -6944,7 +6944,7 @@
         }
       }
     },
-    "/api/gateways/{gw_id}/modbus-client": {
+    "/api/gateways/{gw_id}/modbus/client": {
       "get": {
         "tags": [
           "modbus-client"
@@ -6984,7 +6984,7 @@
         }
       }
     },
-    "/api/gateways/{gw_id}/modbus-client/pause": {
+    "/api/gateways/{gw_id}/modbus/client/pause": {
       "post": {
         "tags": [
           "modbus-client"
@@ -7034,7 +7034,7 @@
         }
       }
     },
-    "/api/gateways/{gw_id}/modbus-client/resume": {
+    "/api/gateways/{gw_id}/modbus/client/resume": {
       "post": {
         "tags": [
           "modbus-client"
@@ -7074,7 +7074,7 @@
         }
       }
     },
-    "/api/gateways/{gw_id}/modbus-client/restart": {
+    "/api/gateways/{gw_id}/modbus/client/restart": {
       "post": {
         "tags": [
           "modbus-client"

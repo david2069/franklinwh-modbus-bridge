@@ -2910,16 +2910,16 @@ Access: admin role.
 
 | Method | Path | Summary | Access |
 |---|---|---|---|
-| `GET` | [`/api/gateways/{gw_id}/modbus-client`](#get-api-gateways-gw-id-modbus-client) | Client Status | admin role |
-| `POST` | [`/api/gateways/{gw_id}/modbus-client/pause`](#post-api-gateways-gw-id-modbus-client-pause) | Client Pause | admin role |
-| `POST` | [`/api/gateways/{gw_id}/modbus-client/resume`](#post-api-gateways-gw-id-modbus-client-resume) | Client Resume | admin role |
-| `POST` | [`/api/gateways/{gw_id}/modbus-client/restart`](#post-api-gateways-gw-id-modbus-client-restart) | Client Restart | admin role |
+| `GET` | [`/api/gateways/{gw_id}/modbus/client`](#get-api-gateways-gw-id-modbus-client) | Client Status | admin role |
+| `POST` | [`/api/gateways/{gw_id}/modbus/client/pause`](#post-api-gateways-gw-id-modbus-client-pause) | Client Pause | admin role |
+| `POST` | [`/api/gateways/{gw_id}/modbus/client/resume`](#post-api-gateways-gw-id-modbus-client-resume) | Client Resume | admin role |
+| `POST` | [`/api/gateways/{gw_id}/modbus/client/restart`](#post-api-gateways-gw-id-modbus-client-restart) | Client Restart | admin role |
 | `GET` | [`/api/modbus/client`](#get-api-modbus-client) | All Status | admin role |
 | `POST` | [`/api/modbus/client/pause`](#post-api-modbus-client-pause) | All Pause | admin role |
 | `POST` | [`/api/modbus/client/resume`](#post-api-modbus-client-resume) | All Resume | admin role |
 | `POST` | [`/api/modbus/client/restart`](#post-api-modbus-client-restart) | All Restart | admin role |
 
-### `GET /api/gateways/{gw_id}/modbus-client` { #get-api-gateways-gw-id-modbus-client }
+### `GET /api/gateways/{gw_id}/modbus/client` { #get-api-gateways-gw-id-modbus-client }
 
 Access: admin role.
 
@@ -2927,7 +2927,7 @@ Access: admin role.
 |---|---|---|---|
 | `gw_id` | path | string | yes |
 
-### `POST /api/gateways/{gw_id}/modbus-client/pause` { #post-api-gateways-gw-id-modbus-client-pause }
+### `POST /api/gateways/{gw_id}/modbus/client/pause` { #post-api-gateways-gw-id-modbus-client-pause }
 
 Access: admin role.
 
@@ -2944,7 +2944,7 @@ Request body (`application/json`): **PauseRequest**
 | `reason` | string | no |  |
 | `release_force` | boolean | no | false |
 
-### `POST /api/gateways/{gw_id}/modbus-client/resume` { #post-api-gateways-gw-id-modbus-client-resume }
+### `POST /api/gateways/{gw_id}/modbus/client/resume` { #post-api-gateways-gw-id-modbus-client-resume }
 
 Access: admin role.
 
@@ -2952,7 +2952,7 @@ Access: admin role.
 |---|---|---|---|
 | `gw_id` | path | string | yes |
 
-### `POST /api/gateways/{gw_id}/modbus-client/restart` { #post-api-gateways-gw-id-modbus-client-restart }
+### `POST /api/gateways/{gw_id}/modbus/client/restart` { #post-api-gateways-gw-id-modbus-client-restart }
 
 Access: admin role.
 

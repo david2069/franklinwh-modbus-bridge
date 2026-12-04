@@ -231,7 +231,7 @@ def gateway_pause(
 ):
     """Pause a gateway's Modbus client: no connection to the aGate until it ends (#554)."""
     path = ("/api/modbus/client/pause" if gateway_id == "all"
-            else f"/api/gateways/{gateway_id}/modbus-client/pause")
+            else f"/api/gateways/{gateway_id}/modbus/client/pause")
     body = {"minutes": minutes, "reason": reason, "release_force": release}
     typer.echo(asyncio.run(_call_bridge_api(url, path, body)))
 
@@ -243,7 +243,7 @@ def gateway_resume(
 ):
     """End a Modbus client pause now and reconnect (#554)."""
     path = ("/api/modbus/client/resume" if gateway_id == "all"
-            else f"/api/gateways/{gateway_id}/modbus-client/resume")
+            else f"/api/gateways/{gateway_id}/modbus/client/resume")
     typer.echo(asyncio.run(_call_bridge_api(url, path)))
 
 
