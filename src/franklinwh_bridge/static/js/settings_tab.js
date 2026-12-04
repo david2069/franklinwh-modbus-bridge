@@ -1356,6 +1356,12 @@ function settingsTab() {
       return !!(gw && gw.pause_until && gw.pause_until * 1000 > Date.now());
     },
 
+    // Running (an instance, connected or still connecting), from the list's health: a
+    // gateway that has just started reports polling only after it reconnects.
+    gwRunning(gw) {
+      return !!gw && !['stopped', 'paused', 'disabled', 'unconfigured'].includes(gw.health);
+    },
+
     gwPausedText(gw) {
       if (!this.gwPaused(gw)) return '';
       return 'Paused until ' + bridgeTime.time(gw.pause_until * 1000)
@@ -1405,6 +1411,7 @@ function settingsTab() {
       } finally {
         this.gwBusy = false;
         await this.loadGateways();
+        setTimeout(() => this.loadGateways(), 8000);  // again once it has reconnected
       }
     },
 

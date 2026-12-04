@@ -604,7 +604,7 @@
                       :title="gwRow(editGw.id)?.polling ? 'Stop polling and close the Modbus connection. Stays stopped after a bridge restart.' : 'Start polling'"
                       class="btn btn-sm btn-secondary !py-1 !text-xs"
                       x-text="gwRow(editGw.id)?.polling ? 'Stop polling' : 'Start polling'"></button>
-              <button x-show="gwRow(editGw.id)?.polling && !gwPaused(gwRow(editGw.id))" @click="openPauseGw()"
+              <button x-show="gwRunning(gwRow(editGw.id)) && !gwPaused(gwRow(editGw.id))" @click="openPauseGw()"
                       :disabled="gwBusy" data-testid="edit-gw-pause"
                       title="Close the Modbus connection for a while, e.g. for a test with another client. It resumes by itself."
                       class="btn btn-sm btn-secondary !py-1 !text-xs">Pause…</button>
