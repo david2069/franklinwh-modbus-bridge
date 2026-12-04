@@ -395,7 +395,7 @@
         <div>
           <div class="flex items-center justify-between mb-2">
             <span class="text-xs uppercase text-amber-400 font-semibold">Edit Gateway
-              <span class="font-mono text-slate-400 normal-case" x-text="editGw.id"></span></span>
+              <span class="font-mono text-slate-400 normal-case" x-text="editGw?.id"></span></span>
             <button @click="editGw = null" class="text-slate-500 hover:text-slate-300 text-lg leading-none" title="Close">&times;</button>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
@@ -527,27 +527,27 @@
                   <template x-for="dir in ['charge', 'discharge']" :key="dir">
                     <div class="flex items-start gap-2">
                       <span class="w-16 shrink-0 capitalize text-slate-400" x-text="dir"></span>
-                      <span class="flex-1" :class="rating[dir].trusted ? 'text-emerald-300' : 'text-amber-300'"
-                            x-text="ratingLine(rating[dir])"></span>
+                      <span class="flex-1" :class="rating?.[dir]?.trusted ? 'text-emerald-300' : 'text-amber-300'"
+                            x-text="ratingLine(rating?.[dir])"></span>
                       <button type="button" class="btn btn-sm btn-secondary !py-0.5 !text-[11px]"
-                              x-show="!rating.calibration" :disabled="ratingBusy"
+                              x-show="!rating?.calibration" :disabled="ratingBusy"
                               @click="calibrate('start', dir)">Calibrate</button>
                     </div>
                   </template>
-                  <template x-if="rating.calibration">
+                  <template x-if="rating?.calibration">
                     <div class="mt-2 p-2 rounded bg-cyan-500/10 text-cyan-200 space-y-1">
                       <p>
-                        Recording <b x-text="rating.calibration.direction"></b>. In the FranklinWH app, run a
+                        Recording <b x-text="rating?.calibration?.direction"></b>. In the FranklinWH app, run a
                         TOU battery dispatch:
-                        <span x-text="rating.calibration.direction === 'charge' ? 'force charge from grid' : 'force discharge to grid'"></span>,
+                        <span x-text="rating?.calibration?.direction === 'charge' ? 'force charge from grid' : 'force discharge to grid'"></span>,
                         with grid import and export set to unlimited, at mid SoC. Keep it running at least a minute,
                         then press Finish. The bridge sends nothing to the aGate.
                       </p>
                       <p class="font-mono">
-                        Peak <span x-text="rating.calibration.peak_w"></span> W ·
-                        now <span x-text="rating.battery_power_w ?? '—'"></span> W ·
-                        SoC <span x-text="rating.soc ?? '—'"></span>% ·
-                        <span x-text="Math.round(rating.calibration.elapsed_s)"></span> s
+                        Peak <span x-text="rating?.calibration?.peak_w"></span> W ·
+                        now <span x-text="rating?.battery_power_w ?? '—'"></span> W ·
+                        SoC <span x-text="rating?.soc ?? '—'"></span>% ·
+                        <span x-text="Math.round(rating?.calibration?.elapsed_s)"></span> s
                       </p>
                       <div class="flex gap-2">
                         <button type="button" class="btn btn-sm btn-primary !py-0.5 !text-[11px]"
@@ -591,78 +591,78 @@
           <div class="mt-4 pt-3 border-t border-slate-700">
             <div class="text-[10px] uppercase text-slate-500 font-semibold mb-2">Connection &amp; Diagnostics</div>
             <div class="flex flex-wrap items-center gap-2 mb-2">
-              <button @click="testGw(editGw.id)" :disabled="gwBusy" class="btn btn-sm btn-secondary !py-1 !text-xs">Test</button>
-              <button @click="diagnoseGw(editGw.id)" :disabled="gwBusy" class="btn btn-sm btn-secondary !py-1 !text-xs">Diagnose</button>
-              <button @click="forceHealthcheckGw(editGw.id)" :disabled="gwBusy" class="btn btn-sm btn-secondary !py-1 !text-xs">Force Healthcheck</button>
-              <button @click="restartGw(editGw.id)" :disabled="gwBusy" class="btn btn-sm btn-secondary !py-1 !text-xs">Restart</button>
-              <button @click="gwRow(editGw.id)?.polling ? stopGw(editGw.id, true) : startGw(editGw.id, true)"
-                      :disabled="gwBusy || !gwRow(editGw.id) || gwRow(editGw.id).enabled === false || gwRow(editGw.id).health === 'unconfigured'"
+              <button @click="testGw(editGw?.id)" :disabled="gwBusy" class="btn btn-sm btn-secondary !py-1 !text-xs">Test</button>
+              <button @click="diagnoseGw(editGw?.id)" :disabled="gwBusy" class="btn btn-sm btn-secondary !py-1 !text-xs">Diagnose</button>
+              <button @click="forceHealthcheckGw(editGw?.id)" :disabled="gwBusy" class="btn btn-sm btn-secondary !py-1 !text-xs">Force Healthcheck</button>
+              <button @click="restartGw(editGw?.id)" :disabled="gwBusy" class="btn btn-sm btn-secondary !py-1 !text-xs">Restart</button>
+              <button @click="gwRow(editGw?.id)?.polling ? stopGw(editGw?.id, true) : startGw(editGw?.id, true)"
+                      :disabled="gwBusy || !gwRow(editGw?.id) || gwRow(editGw?.id).enabled === false || gwRow(editGw?.id).health === 'unconfigured'"
                       data-testid="edit-gw-poll"
-                      :title="gwRow(editGw.id)?.polling ? 'Stop polling and close the Modbus connection. Stays stopped after a bridge restart.' : 'Start polling'"
+                      :title="gwRow(editGw?.id)?.polling ? 'Stop polling and close the Modbus connection. Stays stopped after a bridge restart.' : 'Start polling'"
                       class="btn btn-sm btn-secondary !py-1 !text-xs"
-                      x-text="gwRow(editGw.id)?.polling ? 'Stop polling' : 'Start polling'"></button>
+                      x-text="gwRow(editGw?.id)?.polling ? 'Stop polling' : 'Start polling'"></button>
             </div>
 
             <!-- Test result -->
-            <div x-show="gwTestResults[editGw.id]" class="text-xs rounded p-2 mb-2 bg-slate-900/50 font-mono"
-                 :class="gwTestResults[editGw.id]?.testing ? 'text-slate-500' : (gwTestResults[editGw.id]?.ok ? 'text-emerald-400' : 'text-red-400')"
-                 x-text="gwTestResults[editGw.id]?.testing ? 'Testing…' :
-                         (gwTestResults[editGw.id]?.ok
-                           ? '✓ ' + gwTestResults[editGw.id]?.msg + ' (' + gwTestResults[editGw.id]?.latency + ' ms)'
-                           : '✗ ' + gwTestResults[editGw.id]?.msg)"></div>
+            <div x-show="gwTestResults[editGw?.id]" class="text-xs rounded p-2 mb-2 bg-slate-900/50 font-mono"
+                 :class="gwTestResults[editGw?.id]?.testing ? 'text-slate-500' : (gwTestResults[editGw?.id]?.ok ? 'text-emerald-400' : 'text-red-400')"
+                 x-text="gwTestResults[editGw?.id]?.testing ? 'Testing…' :
+                         (gwTestResults[editGw?.id]?.ok
+                           ? '✓ ' + gwTestResults[editGw?.id]?.msg + ' (' + gwTestResults[editGw?.id]?.latency + ' ms)'
+                           : '✗ ' + gwTestResults[editGw?.id]?.msg)"></div>
 
             <!-- Diagnose result: per-check breakdown + full verdict -->
-            <div x-show="gwDiagResults[editGw.id]" class="text-xs rounded p-2 mb-2 bg-slate-900/50">
-              <template x-if="gwDiagResults[editGw.id]?.testing">
+            <div x-show="gwDiagResults[editGw?.id]" class="text-xs rounded p-2 mb-2 bg-slate-900/50">
+              <template x-if="gwDiagResults[editGw?.id]?.testing">
                 <div class="text-slate-500">Diagnosing…</div>
               </template>
-              <template x-if="!gwDiagResults[editGw.id]?.testing">
+              <template x-if="!gwDiagResults[editGw?.id]?.testing">
                 <div>
-                  <template x-if="gwDiagResults[editGw.id]?.checks">
+                  <template x-if="gwDiagResults[editGw?.id]?.checks">
                     <div class="flex flex-wrap gap-x-4 gap-y-1 font-mono mb-2">
                       <template x-for="[label, key] in [['TCP 502 (Modbus)', 'tcp_502_modbus'], ['TCP 9000 (Local API)', 'tcp_9000_local_api'], ['Modbus protocol read', 'modbus_protocol']]" :key="key">
-                        <span :class="gwDiagResults[editGw.id]?.checks[key]?.ok ? 'text-emerald-400' : 'text-red-400'">
-                          <span x-text="gwDiagResults[editGw.id]?.checks[key]?.ok ? '✓' : '✗'"></span>
+                        <span :class="gwDiagResults[editGw?.id]?.checks[key]?.ok ? 'text-emerald-400' : 'text-red-400'">
+                          <span x-text="gwDiagResults[editGw?.id]?.checks[key]?.ok ? '✓' : '✗'"></span>
                           <span x-text="label"></span>
-                          <span class="text-slate-500" x-show="gwDiagResults[editGw.id]?.checks[key]?.latency_ms != null"
-                                x-text="'(' + gwDiagResults[editGw.id]?.checks[key]?.latency_ms + ' ms)'"></span>
-                          <span class="text-slate-500" x-show="gwDiagResults[editGw.id]?.checks[key]?.error"
-                                x-text="'— ' + gwDiagResults[editGw.id]?.checks[key]?.error"></span>
+                          <span class="text-slate-500" x-show="gwDiagResults[editGw?.id]?.checks[key]?.latency_ms != null"
+                                x-text="'(' + gwDiagResults[editGw?.id]?.checks[key]?.latency_ms + ' ms)'"></span>
+                          <span class="text-slate-500" x-show="gwDiagResults[editGw?.id]?.checks[key]?.error"
+                                x-text="'— ' + gwDiagResults[editGw?.id]?.checks[key]?.error"></span>
                         </span>
                       </template>
                     </div>
                   </template>
-                  <div :class="gwDiagResults[editGw.id]?.ok ? 'text-emerald-300' : 'text-amber-300'"
-                       x-text="gwDiagResults[editGw.id]?.verdict"></div>
+                  <div :class="gwDiagResults[editGw?.id]?.ok ? 'text-emerald-300' : 'text-amber-300'"
+                       x-text="gwDiagResults[editGw?.id]?.verdict"></div>
                 </div>
               </template>
             </div>
 
             <!-- Force healthcheck result -->
-            <div x-show="gwHealthResults[editGw.id]" class="text-xs rounded p-2 mb-2 bg-slate-900/50 font-mono"
-                 :class="gwHealthResults[editGw.id]?.testing ? 'text-slate-500' : (gwHealthResults[editGw.id]?.ok ? 'text-emerald-400' : 'text-red-400')"
-                 x-text="gwHealthResults[editGw.id]?.testing ? 'Checking…' : 'health: ' + gwHealthResults[editGw.id]?.health"></div>
+            <div x-show="gwHealthResults[editGw?.id]" class="text-xs rounded p-2 mb-2 bg-slate-900/50 font-mono"
+                 :class="gwHealthResults[editGw?.id]?.testing ? 'text-slate-500' : (gwHealthResults[editGw?.id]?.ok ? 'text-emerald-400' : 'text-red-400')"
+                 x-text="gwHealthResults[editGw?.id]?.testing ? 'Checking…' : 'health: ' + gwHealthResults[editGw?.id]?.health"></div>
 
             <!-- Restart result -->
-            <div x-show="gwRestartResults[editGw.id]" class="text-xs rounded p-2 mb-2 bg-slate-900/50 font-mono"
-                 :class="gwRestartResults[editGw.id]?.testing ? 'text-slate-500' : (gwRestartResults[editGw.id]?.ok ? 'text-emerald-400' : 'text-red-400')"
-                 x-text="gwRestartResults[editGw.id]?.testing ? 'Restarting…' : gwRestartResults[editGw.id]?.msg"></div>
+            <div x-show="gwRestartResults[editGw?.id]" class="text-xs rounded p-2 mb-2 bg-slate-900/50 font-mono"
+                 :class="gwRestartResults[editGw?.id]?.testing ? 'text-slate-500' : (gwRestartResults[editGw?.id]?.ok ? 'text-emerald-400' : 'text-red-400')"
+                 x-text="gwRestartResults[editGw?.id]?.testing ? 'Restarting…' : gwRestartResults[editGw?.id]?.msg"></div>
 
             <!-- Stop/start polling result -->
-            <div x-show="gwPollResults[editGw.id]" data-testid="edit-gw-poll-result" class="text-xs rounded p-2 mb-2 bg-slate-900/50 font-mono"
-                 :class="gwPollResults[editGw.id]?.testing ? 'text-slate-500' : (gwPollResults[editGw.id]?.ok ? 'text-emerald-400' : 'text-red-400')"
-                 x-text="gwPollResults[editGw.id]?.msg"></div>
+            <div x-show="gwPollResults[editGw?.id]" data-testid="edit-gw-poll-result" class="text-xs rounded p-2 mb-2 bg-slate-900/50 font-mono"
+                 :class="gwPollResults[editGw?.id]?.testing ? 'text-slate-500' : (gwPollResults[editGw?.id]?.ok ? 'text-emerald-400' : 'text-red-400')"
+                 x-text="gwPollResults[editGw?.id]?.msg"></div>
           </div>
 
           <!-- Default gateway (#296 item 43): a designation only -->
           <div class="mt-4 pt-3 border-t border-slate-700" data-testid="edit-gw-default">
             <div class="text-[10px] uppercase text-slate-500 font-semibold mb-2">Default gateway</div>
-            <template x-if="gwRow(editGw.id)?.is_default">
+            <template x-if="gwRow(editGw?.id)?.is_default">
               <p class="text-xs text-slate-400">This is the default gateway: it's listed first, and the page opens on it.</p>
             </template>
-            <template x-if="!gwRow(editGw.id)?.is_default">
+            <template x-if="!gwRow(editGw?.id)?.is_default">
               <div class="flex flex-wrap items-center gap-2">
-                <button @click="makeDefaultGw(editGw.id)" :disabled="gwBusy" data-testid="edit-gw-make-default"
+                <button @click="makeDefaultGw(editGw?.id)" :disabled="gwBusy" data-testid="edit-gw-make-default"
                         class="btn btn-sm btn-secondary !py-1 !text-xs">Make default</button>
                 <span class="text-[11px] text-slate-500">Lists it first, and the page opens on it. Nothing else changes.</span>
               </div>
@@ -672,9 +672,9 @@
           </div>
 
           <!-- Danger zone -->
-          <div class="mt-4 pt-3 border-t border-red-500/20" x-show="editGw.id !== 'default'">
+          <div class="mt-4 pt-3 border-t border-red-500/20" x-show="editGw?.id !== 'default'">
             <div class="text-[10px] uppercase text-red-400/70 font-semibold mb-2">Danger Zone</div>
-            <button @click="confirmRemoveGw({id: editGw.id, name: editGw.name})" :disabled="gwBusy"
+            <button @click="confirmRemoveGw({id: editGw?.id, name: editGw?.name})" :disabled="gwBusy"
                     class="btn btn-sm bg-red-500/80 hover:bg-red-500 text-white border border-red-400/40 !py-1 !text-xs">Remove Gateway</button>
           </div>
         </div>
