@@ -124,6 +124,9 @@ function settingsTab() {
     gwHealthResults: {},   // per-gateway force-healthcheck result, keyed by gateway id
     gwDefaultResult: null, // Make default result, shown in the Edit dialog
     gwPollResults: {},     // per-gateway stop/start result from the Edit dialog, keyed by gateway id
+    // Modbus client pause in the Edit dialog (#554): the form, and its result (stays in the dialog).
+    gwPause: { open: false, minutes: '60', until: '', reason: '' },
+    gwPauseResult: null,   // { ok, msg, refused } — refused offers Release and pause
     deleteGwTarget: null,  // gateway pending delete confirmation (styled modal)
     deleteGwResult: null,  // its latest result, shown in that dialog (#351)
     editGwResult: null,    // the Edit gateway dialog's latest result (#351)
@@ -1347,6 +1350,64 @@ function settingsTab() {
       }
     },
 
+    // ── Modbus client pause (#554) ────────────────────────
+    // A pause closes the aGate connection until a time, then it resumes by itself.
+    gwPaused(gw) {
+      return !!(gw && gw.pause_until && gw.pause_until * 1000 > Date.now());
+    },
+
+    gwPausedText(gw) {
+      if (!this.gwPaused(gw)) return '';
+      return 'Paused until ' + bridgeTime.time(gw.pause_until * 1000)
+        + (gw.pause_reason ? ` (${gw.pause_reason})` : '') + (gw.pause_by ? `, by ${gw.pause_by}` : '');
+    },
+
+    openPauseGw() {
+      this.gwPause = { open: true, minutes: '60', until: bridgeTime.toInput(Date.now() + 3600e3), reason: '' };
+      this.gwPauseResult = null;
+    },
+
+    async pauseGw(gwId, release = false) {
+      const f = this.gwPause;
+      const body = { reason: f.reason.trim(), release_force: release };
+      if (f.minutes === 'until') {
+        const ms = bridgeTime.fromInput(f.until);
+        if (!Number.isFinite(ms)) { this.gwPauseResult = { ok: false, msg: 'Choose a date and time.' }; return; }
+        body.until = ms / 1000;
+      } else {
+        body.minutes = +f.minutes;
+      }
+      this.gwBusy = true;
+      try {
+        const data = await fetchJSON(`api/gateways/${encodeURIComponent(gwId)}/modbus-client/pause`,
+          { method: 'POST', body: JSON.stringify(body) });
+        if (data && data.state === 'paused') {
+          this.gwPause.open = false;
+          this.gwPauseResult = { ok: true, msg: 'Paused until ' + bridgeTime.time(data.until * 1000)
+            + ': no connection to the aGate. It resumes by itself then.' };
+        } else {
+          const msg = data?.detail || data?.error || 'unknown';
+          this.gwPauseResult = { ok: false, msg: 'Not paused: ' + msg, refused: /Release it first/.test(msg) };
+        }
+      } finally {
+        this.gwBusy = false;
+        await this.loadGateways();
+      }
+    },
+
+    async resumeGw(gwId) {
+      this.gwBusy = true;
+      try {
+        const data = await fetchJSON(`api/gateways/${encodeURIComponent(gwId)}/modbus-client/resume`, { method: 'POST' });
+        const ok = !!(data && data.state && data.state !== 'paused');
+        this.gwPauseResult = { ok, msg: ok ? 'Resumed: reconnecting to the aGate.'
+          : 'Not resumed: ' + (data?.detail || data?.error || 'unknown') };
+      } finally {
+        this.gwBusy = false;
+        await this.loadGateways();
+      }
+    },
+
     // Designate the default gateway (#296 item 43). The result stays in the
     // Edit dialog (#351).
     async makeDefaultGw(gwId) {
@@ -1412,6 +1473,8 @@ function settingsTab() {
         apower_count: gw.apower_count ?? 1,
       };
       this.phaseDetect = null;
+      this.gwPause = { open: false, minutes: '60', until: '', reason: '' };
+      this.gwPauseResult = null;
       this.rating = null;
       this.ratingMsg = '';
       // Only a running real gateway has a rating to show (a mock is simulated).

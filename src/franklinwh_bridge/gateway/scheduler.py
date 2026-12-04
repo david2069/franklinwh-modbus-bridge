@@ -666,8 +666,59 @@ class ScheduleEngine:
         # (exit conditions, supervision, the Monitor) until it ends, outside
         # any window; handed to _owned if the entry's own window opens.
         self._manual: dict[tuple, dict] = {}
+        # Modbus client pauses (#554): gw_id -> its service id. A battery entry that
+        # comes due on a paused gateway is audited missed once and its occurrence
+        # blocked, so the pause ending doesn't fire the rest of the window:
+        # tkey -> {(entry_id, occurrence)}. In memory: after a restart a still-paused
+        # gateway is blocked again (and audited again) on the first tick.
+        self._paused: dict[str, str | None] = {}
+        self._pause_blocked: dict[tuple, set[tuple[str, str | None]]] = {}
 
     # ---- lifecycle ----
+
+    def set_paused(self, gw_id: str, paused: bool, service_id: str | None = None) -> None:
+        """A gateway's Modbus client is paused (or isn't any more)."""
+        if paused:
+            self._paused[gw_id] = service_id
+        else:
+            self._paused.pop(gw_id, None)
+
+    def _paused_for(self, target_type: str, target_id: str | None) -> list[str]:
+        """The paused gateways a target would reach, as the resolver's fan-out."""
+        if target_type == "gateway":
+            gw_id = target_id or "default"
+            return [gw_id] if gw_id in self._paused else []
+        if target_type == "site":
+            return list(self._paused)
+        if target_type == "service" and target_id:
+            return [g for g, svc in self._paused.items() if svc == target_id]
+        return []
+
+    async def _skip_paused(self, tkey: tuple, battery: list[dict], now: datetime) -> None:
+        """A paused gateway: each battery entry that comes due is missed, once."""
+        self._owned.pop(tkey, None)  # the pause released the command
+        blocked = self._pause_blocked.setdefault(tkey, set())
+        for e in battery:
+            if not entry_active(e, now):
+                continue
+            occ = (e["id"], occurrence_start(e, now))
+            if occ in blocked:
+                continue
+            blocked.add(occ)
+            await self._audit(e["id"], e.get("action"), tkey, "missed",
+                              "Modbus client paused — not run this window")
+
+    def _not_blocked(self, tkey: tuple, active: list[dict], now: datetime) -> list[dict]:
+        """``active`` without the occurrences missed during a pause; drops ended ones."""
+        blocked = self._pause_blocked.get(tkey)
+        if not blocked:
+            return active
+        current = {(e["id"], occurrence_start(e, now)) for e in active}
+        blocked &= current
+        if not blocked:
+            self._pause_blocked.pop(tkey, None)
+            return active
+        return [e for e in active if (e["id"], occurrence_start(e, now)) not in blocked]
 
     async def load(self) -> None:
         """(Re)load enabled entries from the store, store-sorted."""
@@ -1006,6 +1057,10 @@ class ScheduleEngine:
             # that gateway while dispatching nothing itself.
             battery = [e for e in entries if e.get("action") != "none"]
             ha_only = [e for e in entries if e.get("action") == "none"]
+            for gw_id in self._paused_for(ttype, tid):
+                tkey = (ttype, tid, gw_id)
+                seen.add(tkey)
+                await self._skip_paused(tkey, battery, now)
             for gw_id, h in self._resolver(ttype, tid):
                 tkey = (ttype, tid, gw_id)
                 seen.add(tkey)
@@ -1253,7 +1308,7 @@ class ScheduleEngine:
         3. **The first active entry**, when none pass — so a single gated entry
            still audits its own gate exactly as before.
         """
-        active = [e for e in entries if entry_active(e, now)]
+        active = self._not_blocked(tkey, [e for e in entries if entry_active(e, now)], now)
         if not active:
             self._last_win.pop(tkey, None)
             return None

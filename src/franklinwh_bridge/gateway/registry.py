@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -142,6 +143,12 @@ class GatewayRegistry:
                     "Gateway %s autostart disabled (user-stopped), skipping",
                     gw_row["id"],
                 )
+                continue
+            # A Modbus client pause that hasn't ended (#554) keeps it off; the pause
+            # control resumes it when it does.
+            until = gw_row.get("pause_until")
+            if until is not None and float(until) > time.time():
+                logger.info("Gateway %s Modbus client paused, skipping", gw_row["id"])
                 continue
             try:
                 inst = await self.start_gateway(gw_row["id"])

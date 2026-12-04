@@ -46,9 +46,14 @@ def gateway_is_unconfigured(row: dict[str, Any] | None) -> bool:
 #: because it is also what backup manifests are stamped with and what restore
 #: compares against — a value that silently follows the code would let a backup
 #: claim whatever schema happened to be loaded when it was written.
-CURRENT_SCHEMA_VERSION = 71
+CURRENT_SCHEMA_VERSION = 72
 
 MIGRATIONS: dict[int, str] = {
+    72: """
+    -- A gateway's Modbus client paused until a time (#554): pause_until (epoch s),
+    -- pause_reason, pause_by. Added by MIGRATION_COLUMNS[72] (safe to re-apply).
+    SELECT 1;
+    """,
     71: """
     -- A mock gateway's number of aPowers, 1-3 (owner 2026-12-04, #296). Added by
     -- MIGRATION_COLUMNS[71] (safe to re-apply). A real gateway reads its own.
@@ -1357,6 +1362,8 @@ MIGRATION_COLUMNS: dict[int, list[tuple[str, str, str]]] = {
     67: [("notify_devices", "kind", "TEXT NOT NULL DEFAULT 'other'")],
     70: [("schedules", "start_date", "TEXT"), ("schedules", "end_date", "TEXT")],
     71: [("gateways", "apower_count", "INTEGER NOT NULL DEFAULT 1")],
+    72: [("gateways", "pause_until", "REAL"), ("gateways", "pause_reason", "TEXT"),
+         ("gateways", "pause_by", "TEXT")],
 }
 
 

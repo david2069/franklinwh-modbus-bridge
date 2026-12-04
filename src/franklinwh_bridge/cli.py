@@ -180,7 +180,7 @@ def gateway_diagnose(gateway_id: str = typer.Argument(..., help="Gateway ID")):
 DEFAULT_BRIDGE_URL = "http://localhost:8099"
 
 
-async def _call_bridge_api(url: str, path: str) -> dict:
+async def _call_bridge_api(url: str, path: str, body: dict | None = None) -> dict:
     """POST to the running bridge's own REST API.
 
     Restart and force-healthcheck act on live state inside the bridge's
@@ -193,7 +193,7 @@ async def _call_bridge_api(url: str, path: str) -> dict:
 
     try:
         async with httpx.AsyncClient(timeout=15) as client:
-            resp = await client.post(f"{url.rstrip('/')}{path}")
+            resp = await client.post(f"{url.rstrip('/')}{path}", json=body)
         if resp.status_code >= 400:
             detail = resp.json().get("detail", resp.text) if resp.content else resp.text
             typer.echo(f"Error ({resp.status_code}): {detail}")
@@ -219,6 +219,32 @@ def gateway_restart(
         typer.echo(f"Gateway '{gateway_id}' restarted: {data}")
 
     asyncio.run(_restart())
+
+
+@gateway_app.command("pause")
+def gateway_pause(
+    gateway_id: str = typer.Argument(..., help="Gateway ID, or 'all' for every gateway"),
+    minutes: int = typer.Option(60, help="How long, 1-1440; it resumes by itself then"),
+    reason: str = typer.Option("", help="Why, shown with the pause"),
+    release: bool = typer.Option(False, help="Release a running battery command first"),
+    url: str = typer.Option(DEFAULT_BRIDGE_URL, help="Running bridge's base URL"),
+):
+    """Pause a gateway's Modbus client: no connection to the aGate until it ends (#554)."""
+    path = ("/api/modbus/client/pause" if gateway_id == "all"
+            else f"/api/gateways/{gateway_id}/modbus-client/pause")
+    body = {"minutes": minutes, "reason": reason, "release_force": release}
+    typer.echo(asyncio.run(_call_bridge_api(url, path, body)))
+
+
+@gateway_app.command("resume")
+def gateway_resume(
+    gateway_id: str = typer.Argument(..., help="Gateway ID, or 'all' for every gateway"),
+    url: str = typer.Option(DEFAULT_BRIDGE_URL, help="Running bridge's base URL"),
+):
+    """End a Modbus client pause now and reconnect (#554)."""
+    path = ("/api/modbus/client/resume" if gateway_id == "all"
+            else f"/api/gateways/{gateway_id}/modbus-client/resume")
+    typer.echo(asyncio.run(_call_bridge_api(url, path)))
 
 
 @gateway_app.command("healthcheck")

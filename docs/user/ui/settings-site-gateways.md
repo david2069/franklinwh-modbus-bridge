@@ -135,6 +135,13 @@ Modbus link. Every poll interval change is recorded (see [Admin actions](#admin-
 | **Force Healthcheck** | Re-checks health now instead of waiting for the next poll, and shows the result. |
 | **Restart** | Drops the Modbus connection and reconnects from scratch, without restarting the bridge. Use it for a stuck session. It asks first (see below). |
 | **Stop polling** / **Start polling** | The same as the gateway's switch in the list: Stop polling stops polling, closes the Modbus connection and keeps the gateway stopped across bridge restarts. It asks first (see below). Start polling starts it again. The result shows in the dialog. |
+| **Pause…** | Closes the Modbus connection for a while, for example so another Modbus client can use the aGate for a test, then reconnects by itself. Choose 15 min, 30 min, 1 h or *until…* a date and time (at most 24 h), and an optional reason. While paused, the dialog says "Paused until 20:25 (reason), by …" with **Resume now**, and the list shows a *paused until* chip. A pause lasts across a bridge restart. It is refused while a battery command runs; the result then offers **Release and pause**. A scheduled battery command that comes due during a pause is recorded as missed in the Activity Log and is not run when the pause ends. Start, Stop and Restart end a pause. |
+
+The pause is also in the REST API, per gateway and for every gateway at once (the same
+shape as the Direct Connect bridge's): `GET /api/gateways/{id}/modbus-client`,
+`POST …/modbus-client/pause {minutes | until, reason, release_force}`, `…/resume` and
+`…/restart`; `/api/modbus/client…` acts on every gateway. On the command line:
+`bridge gateway pause <id|all> --minutes 30 --reason "…"` and `bridge gateway resume <id|all>`.
 
 !!! note
     On a mock gateway, Test and Diagnose have nothing real to test, so their results are

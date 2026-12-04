@@ -24,6 +24,7 @@ from franklinwh_bridge.api.auth import get_current_user, require_capability, req
 from franklinwh_bridge.config import clock
 from franklinwh_bridge.config.environment import detect_environment
 from franklinwh_bridge.gateway import diagnostics as diagnostics_mod
+from franklinwh_bridge.gateway.modbus_client import paused_row
 from franklinwh_bridge.gateway.net_probe import tcp_probe
 from franklinwh_bridge.gateway.phase_detect import detect_phases, phase_matches
 from franklinwh_bridge.publish.command_handler import COMMAND_SLUGS
@@ -70,6 +71,13 @@ async def _admin_action(request: Request, user: dict | None, gw_id: str, what: s
     db = getattr(request.app.state, "db", None)
     if db is not None:
         await alert_store.raise_event(db, "ADMIN_ACTION", msg, gateway_id=gw_id)
+
+
+async def _clear_pause(request: Request, gw_id: str) -> None:
+    """Start, Stop and Restart supersede a Modbus client pause (#554)."""
+    ctl = getattr(request.app.state, "modbus_client", None)
+    if ctl is not None:
+        await ctl.clear(gw_id)
 
 
 async def _status_notice(request: Request, user: dict | None, row: dict, paused: bool) -> None:
@@ -734,6 +742,8 @@ def _idle_health(row: dict) -> str:
     """Health for a gateway with no running instance."""
     if not row.get("enabled"):
         return "disabled"
+    if paused_row(row):
+        return "paused"
     if gateway_is_unconfigured(row):
         return "unconfigured"
     return "stopped"
@@ -1061,6 +1071,7 @@ async def start_gateway_endpoint(
 
     # Enable + clear any prior "user stopped" pause so it auto-starts on boot.
     await update_gateway(db, gw_id, enabled=1, autostart=1)
+    await _clear_pause(request, gw_id)
 
     inst = await registry.start_gateway(gw_id)
     if inst is None:
@@ -1089,6 +1100,7 @@ async def stop_gateway_endpoint(
         raise HTTPException(404, f"Gateway '{gw_id}' not found")
 
     await update_gateway(db, gw_id, autostart=0)
+    await _clear_pause(request, gw_id)
     if registry.get(gw_id):
         await registry.stop_gateway(gw_id)
     await _admin_action(request, user, gw_id, f"Gateway {gw_id} stopped")
@@ -1119,6 +1131,7 @@ async def restart_gateway_endpoint(
         raise HTTPException(404, f"Gateway '{gw_id}' not found")
 
     await update_gateway(db, gw_id, enabled=1, autostart=1)
+    await _clear_pause(request, gw_id)
     inst = await registry.start_gateway(gw_id)
     if inst is None:
         raise HTTPException(500, f"Failed to restart gateway '{gw_id}'")
