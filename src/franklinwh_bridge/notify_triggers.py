@@ -23,6 +23,7 @@ import contextlib
 import json
 import logging
 import time
+from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -113,6 +114,9 @@ EVENTS = (
     Event("trigger_test", "FranklinWH — test",
           "This is a test notification from the trigger engine."),
 )
+#: Every title names this bridge, so a phone with both bridges tells them apart (owner,
+#: 2026-12-04).
+EVENTS = tuple(replace(e, title=f"Modbus Bridge: {e.title}") for e in EVENTS)
 
 
 # ── config ───────────────────────────────────────────────────
