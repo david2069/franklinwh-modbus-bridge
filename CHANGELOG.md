@@ -13,6 +13,8 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+## [0.2.76] — 2026-12-05
+
 ### Changed
 - **`franklinwh-modbus` 0.15.0 → 0.16.0** (`>=0.16,<0.17`, image `FWM_REF=v0.16.0`; owner 2026-12-04, #296).
   - **No change in what this bridge does.** On the emulator, polling, outages, the reader, battery commands, modes
@@ -36,6 +38,7 @@ lands, not backfilled later.
   scale with the count. A real gateway refuses the setting (400), because it reads its aPowers from the aGate.
 
 ### Fixed
+- **The Edit gateway dialog logs no console errors** (#556) when it closes or the gateway list reloads.
 - **No alert from a garbled frame; alert titles name the bridge** (#552). A frame with SoC outside 0–100 %
   (one gave a phone alert "OFF-GRID … SoC 30066%") is held back like a start-up frame: not recorded,
   published or used for notifications, and logged as garbled. Every notification title now starts with
