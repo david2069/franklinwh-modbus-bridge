@@ -80,7 +80,7 @@ from franklinwh_bridge.gateway.scheduler import ScheduleEngine
 from franklinwh_bridge.gateway.scheduler_sensors import battery_to_full_kwh
 from franklinwh_bridge.gateway.solar_forecast import SolarForecastService
 from franklinwh_bridge.modbus.sample import Sample, SampleBus
-from franklinwh_bridge.notify_triggers import Triggers
+from franklinwh_bridge.notify_triggers import Triggers, known_mode
 from franklinwh_bridge.publish.mqtt_publisher import MqttPublisher
 from franklinwh_bridge.publish.namespace import (
     choose_initial_namespace,
@@ -439,6 +439,9 @@ async def lifespan(app: FastAPI):
 
     # Per-gateway grid_mode tracking for change-event logging
     _last_grid_mode: dict[str, str | None] = {}
+    # Operating mode and active reserve, likewise (#559)
+    _last_mode: dict[str, str] = {}
+    _last_reserve: dict[str, int] = {}
 
     # Alarm tracker — writes alarm_events rows on state changes
     alarm_tracker = AlarmTracker(db)
@@ -506,6 +509,27 @@ async def lifespan(app: FastAPI):
                 logger.info("Grid mode changed: %s", detail)
                 with contextlib.suppress(Exception):
                     await log_startup_event(db, "grid_mode_change", detail)
+
+        # Operating mode and active reserve changes, e.g. one made in the FranklinWH app (#559)
+        mode = sample.points.get("mode_name")
+        if known_mode(mode):
+            prev = _last_mode.get(gw_id)
+            _last_mode[gw_id] = mode
+            if prev is not None and prev != mode:
+                detail = f"{prev} → {mode} (gateway={gw_id})"
+                logger.warning("Operating mode changed: %s", detail)
+                with contextlib.suppress(Exception):
+                    await log_startup_event(db, "mode_change", detail)
+        reserve = sample.points.get("active_reserve_pct")
+        if isinstance(reserve, (int, float)):
+            prev_r = _last_reserve.get(gw_id)
+            _last_reserve[gw_id] = round(reserve)
+            if prev_r is not None and prev_r != round(reserve):
+                detail = (f"{prev_r}% → {round(reserve)}% "
+                          f"({mode or 'mode unknown'}, gateway={gw_id})")
+                logger.warning("Active reserve changed: %s", detail)
+                with contextlib.suppress(Exception):
+                    await log_startup_event(db, "reserve_change", detail)
 
         # Alarm change detection — writes alarm_events rows on register transitions
         inst = registry.get(sample.gateway_id)

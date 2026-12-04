@@ -20,13 +20,14 @@ def cfg(**changes) -> dict:
 
 def test_rows_and_defaults_match_the_direct_connect_bridge():
     c = nt.merged(None)
-    # DC's rows, plus one of ours the owner asked for (2026-11-17), off by default.
+    # DC's rows, plus two of ours the owner asked for (2026-11-17, 2026-12-05), off by default.
     assert list(c["triggers"]) == [
         "aGate_offline", "off_grid", "dispatch", "soc_low", "soc_full", "solar_short",
-        "bridge", "schedule_failed", "schedule_missed", "schedule_aborted", "schedule_no_reply"]
+        "bridge", "mode_change", "reserve_change", "schedule_failed", "schedule_missed",
+        "schedule_aborted", "schedule_no_reply"]
     on = {k for k, t in c["triggers"].items() if t["enabled"]}
-    assert on == {"aGate_offline", "off_grid", "dispatch", "bridge", "schedule_failed",
-                  "schedule_missed", "schedule_no_reply"}
+    assert on == {"aGate_offline", "off_grid", "dispatch", "bridge", "mode_change",
+                  "schedule_failed", "schedule_missed", "schedule_no_reply"}
     assert c["triggers"]["soc_low"]["threshold"] == 20
     assert c["triggers"]["soc_full"]["threshold"] == 100
     assert all(t["target"] == {"type": "all"} for t in c["triggers"].values())
@@ -62,6 +63,40 @@ def test_back_on_grid():
 def test_first_poll_and_unknown_state_announce_nothing():
     assert nt.evaluate(None, OFF, nt.merged(None)) == []
     assert nt.evaluate({"soc": 40}, OFF, nt.merged(None)) == []
+
+
+def test_mode_change_from_the_app_is_announced():
+    # #559: Storm Hedge switched Self-Consumption -> Emergency Backup and back, unflagged.
+    sc = {**ON, "mode_name": "Self-Consumption", "active_reserve_pct": 20}
+    eb = {**ON, "mode_name": "Emergency Backup", "active_reserve_pct": 100}
+    assert nt.evaluate(sc, eb, nt.merged(None)) == [
+        ("mode_change", {"from": "Self-Consumption", "to": "Emergency Backup"})]
+    both = cfg(reserve_change={"enabled": True})
+    assert nt.evaluate(eb, sc, both) == [
+        ("mode_change", {"from": "Emergency Backup", "to": "Self-Consumption"}),
+        ("reserve_change", {"from": 100, "to": 20, "mode": "Self-Consumption"})]
+    assert nt.evaluate(sc, sc, both) == []
+    assert nt.evaluate(sc, eb, cfg(mode_change={"enabled": False})) == []
+
+
+def test_unknown_or_missing_mode_announces_nothing():
+    sc = {**ON, "mode_name": "Self-Consumption"}
+    for other in ({**ON, "mode_name": "Unknown (9)"}, ON, {**ON, "mode_name": ""}):
+        assert nt.evaluate(sc, other, nt.merged(None)) == []
+        assert nt.evaluate(other, sc, nt.merged(None)) == []
+
+
+async def test_a_partial_poll_keeps_the_mode(tmp_path):
+    t = nt.Triggers.__new__(nt.Triggers)
+    t._prev, t.cfg, fired = {}, nt.merged(None), []
+
+    async def fire(event, gateway, **values):
+        fired.append((event, values))
+    t.fire = fire
+    await t.on_points("gw", "Home", {**ON, "mode_name": "Self-Consumption"})
+    await t.on_points("gw", "Home", {"soc": 41.0})  # mode not read this poll
+    await t.on_points("gw", "Home", {**ON, "mode_name": "Emergency Backup"})
+    assert fired == [("mode_change", {"from": "Self-Consumption", "to": "Emergency Backup"})]
 
 
 def test_switched_off_trigger_and_master_send_nothing():

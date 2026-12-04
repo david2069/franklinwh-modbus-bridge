@@ -56,6 +56,9 @@ DEFAULT_TRIGGERS: dict[str, dict] = {
     # Ours (owner, 2026-11-17), not in the Direct Connect bridge: once a day from 10:00.
     "solar_short": {"enabled": False, "label": "Solar won't fill the battery today"},
     "bridge": {"enabled": True, "label": "Bridge started / restarted / stopped"},
+    # As the Direct Connect bridge's (#763), on by default; the reserve row is ours (#559).
+    "mode_change": {"enabled": True, "label": "Operating mode changed"},
+    "reserve_change": {"enabled": False, "label": "Active reserve changed"},
     "schedule_failed": {"enabled": True, "label": "Run failed", "group": "Scheduler"},
     "schedule_missed": {"enabled": True, "label": "Run missed", "group": "Scheduler"},
     "schedule_aborted": {"enabled": False, "group": "Scheduler",
@@ -105,6 +108,10 @@ EVENTS = (
           "Schedule '{schedule}' did not finish [{gateway}]: {detail}.", ("schedule", "detail")),
     Event("schedule_no_reply", "FranklinWH schedule: no reply",
           "Schedule '{schedule}' got no reply [{gateway}]: {detail}.", ("schedule", "detail")),
+    Event("mode_change", "FranklinWH mode",
+          "Operating mode changed [{gateway}]: {from} → {to}.", ("from", "to")),
+    Event("reserve_change", "FranklinWH mode",
+          "Active reserve changed [{gateway}]: {from}% → {to}% ({mode}).", ("from", "to", "mode")),
     Event("bridge_started", "FranklinWH bridge", "Bridge started (v{version}).", ("version",)),
     Event("bridge_restarted", "FranklinWH bridge",
           "Bridge restarted (v{version}{update}) after {down} down.",
@@ -259,6 +266,11 @@ def off_grid_metrics(points: dict) -> str:
     return f"{now} — about {mins // 60} h {mins % 60} min left at current usage"
 
 
+def known_mode(mode: Any) -> bool:
+    """A mode reading worth comparing: named, and not the library's "Unknown (n)"."""
+    return bool(mode) and "unknown" not in str(mode).lower()
+
+
 def evaluate(prev: dict | None, cur: dict, cfg: dict) -> list[tuple[str, dict]]:
     """One gateway's transitions worth notifying, gated by config: ``[(event, values)]``.
     ``prev`` None (first poll after start) gives none, so a restart doesn't re-announce."""
@@ -268,6 +280,14 @@ def evaluate(prev: dict | None, cur: dict, cfg: dict) -> list[tuple[str, dict]]:
     was, now = is_off_grid(prev), is_off_grid(cur)
     if enabled(cfg, "off_grid") and was is not None and now is not None and was != now:
         out.append(("off_grid", {"metrics": off_grid_metrics(cur)}) if now else ("on_grid", {}))
+    pm, cm = prev.get("mode_name"), cur.get("mode_name")
+    if enabled(cfg, "mode_change") and known_mode(pm) and known_mode(cm) and pm != cm:
+        out.append(("mode_change", {"from": pm, "to": cm}))
+    pr, cr = prev.get("active_reserve_pct"), cur.get("active_reserve_pct")
+    if (enabled(cfg, "reserve_change") and isinstance(pr, (int, float))
+            and isinstance(cr, (int, float)) and round(pr) != round(cr)):
+        out.append(("reserve_change",
+                    {"from": round(pr), "to": round(cr), "mode": cm or "mode unknown"}))
     ps, cs = prev.get("soc"), cur.get("soc")
     if isinstance(ps, (int, float)) and isinstance(cs, (int, float)):
         if enabled(cfg, "soc_low"):
@@ -363,11 +383,12 @@ class Triggers:
         return res.delivered
 
     async def on_points(self, gateway_id: str, name: str, points: dict) -> None:
-        """A gateway's new poll: fire its off-grid and SoC transitions. Points missing a
-        value keep the previous one, so a partial read is not a transition."""
+        """A gateway's new poll: fire its off-grid, mode, reserve and SoC transitions. Points
+        missing a value keep the previous one, so a partial read is not a transition."""
         cur = {**self._prev.get(gateway_id, {}),
                **{k: points[k] for k in ("connection_state", "soc", "wh_available",
-                                         "home_load_ext", "total_solar")
+                                         "home_load_ext", "total_solar", "mode_name",
+                                         "active_reserve_pct")
                   if points.get(k) is not None}}
         prev = self._prev.get(gateway_id)
         self._prev[gateway_id] = cur
