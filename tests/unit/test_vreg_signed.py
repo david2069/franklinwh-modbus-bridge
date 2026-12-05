@@ -31,7 +31,7 @@ def _read(regs_15000):
 
 
 def _regs(v15013):
-    regs = [0] * 40
+    regs = [0] * 44  # the 15000 block (15000-15043)
     regs[13] = v15013
     regs[16] = 0xFFFE  # a uint16 register keeps its raw value
     return regs

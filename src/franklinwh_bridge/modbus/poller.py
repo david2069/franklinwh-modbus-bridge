@@ -11,6 +11,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from franklinwh_modbus import EXTENSION_REGISTRY
+
 from franklinwh_bridge import workers
 from franklinwh_bridge.gateway import link_stats
 from franklinwh_bridge.modbus.home_load import STANDARD, HomeLoadSelector
@@ -58,7 +60,8 @@ EXTENSION_MISSING_RECONNECT_POLLS = 3
 # 15013 tracks M714 DCW (-4998 vs -5000 charging at 5 kW, +500 vs +500
 # discharging; 2026-10-20/21), so negative = charging, as DCW. As uint16 it read
 # 65496 for -40 W, and history buckets averaged across zero were nonsense.
-SIGNED_VREGS = frozenset({15013})
+SIGNED_VREGS = frozenset({15013} | {
+    a for a, d in EXTENSION_REGISTRY.items() if 15000 <= a < 15044 and d.get("type") == "int16"})
 
 # Read every poll cycle (10s default) — live telemetry
 def _has_value(result: dict[str, Any]) -> bool:
@@ -849,7 +852,8 @@ class ModbusPoller:
         """Read FranklinWH vendor extension registers.
 
         Three ranges, each on the library's connection (#426):
-        - 15000-15039: Undocumented registers (raw values only)
+        - 15000-15043: Undocumented registers (raw values only); the library's
+          EXTENSION_REGISTRY names them up to 15043 (owner 2026-12-06)
         - 15500-15513: the library's extension block, read whole for what it
           doesn't return: 15500 PVUse and 15501 apBoxPVUse (aGate / remote
           solar installed) and the 15510-15513 PV energy uint32 pairs. One
@@ -863,7 +867,7 @@ class ModbusPoller:
         A range that fails is skipped for this poll; the first failure after a
         success is logged at WARNING, so missing values are never silent.
         """
-        ranges = ((15000, 40), (15500, 14), (16000, 3))
+        ranges = ((15000, 44), (15500, 14), (16000, 3))
         failed: list[str] = []
         for start, count in ranges:
             try:

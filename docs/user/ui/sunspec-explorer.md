@@ -79,7 +79,7 @@ integration.
 | Models | **This model** (the one open on the right, when one is), **All models** (the default), **Displayed models** (the ones the list on the left shows after its filter and *Hide unpolled models*), or **Choose models** (click model numbers to add or remove them). |
 | Format | **JSON** (with the gateway's model and firmware) or **CSV** (one row per point). |
 | Addresses | Every point carries its **base-0** PDU address, its **base-1** register number and its **4xxxx** holding-register reference (`address_base0` / `address_base1` / `holding_register_4x`; three CSV columns), and the JSON has an `addressing` note explaining them. Extension registers carry only their listed address. |
-| **Include FranklinWH extensions** | On by default. Adds the FranklinWH extension registers (15000–15039, 15500+, 16000+) as their own section: in JSON a `franklinwh_extensions` block whose `note` says they are **not SunSpec** (undocumented by FranklinWH, named by this bridge, some unconfirmed); in CSV, rows with Model `ext`. The file name gains `_ext`. |
+| **Include FranklinWH extensions** | On by default. Adds the FranklinWH extension registers (15000–15043, 15500+, 16000+) as their own section: in JSON a `franklinwh_extensions` block whose `note` says they are **not SunSpec** (undocumented by FranklinWH; names, scale factor and status from franklinwh-modbus where it lists the register, else this bridge's; some unconfirmed); in CSV, rows with Model `ext`. The file name gains `_ext`. |
 | **Redact serial number** | On by default. Replaces the serial number with `<serial>`: in model 1's `SN` and anywhere else it appears, including its last 8 characters. Turn it off only if you want to share the serial. |
 
 The preview shows exactly what you will get. The gateway's IP address and name are never
@@ -106,15 +106,19 @@ The same export is available from the REST API: `GET /api/models/export` (see th
 The bottom panel lists the FranklinWH vendor registers (15000+, 15500+, 16000+) that are
 outside the SunSpec models. Click its header to show or hide it.
 
-- **Search registers…** filters by name or description.
-- **All / Identified / Unknown** shows every register, only the ones with a name (from
-  FranklinWH documentation, from registers the franklinwh-modbus library has confirmed, marked
-  *confirmed*, or from site notes marked *unconfirmed*), or only the unnamed
-  ones (`Reg15xxx`, description *Unknown*).
+Where the franklinwh-modbus library lists a register (its `EXTENSION_REGISTRY`: 15000–15043,
+15500–15512, 16000–16002), the **Register** name, **SF** and **Status** are the library's; the
+description is the bridge's. Values are raw, as read: SF says how to scale them (×10^SF).
+
+- **Search registers…** filters by name, description or status.
+- **All / Identified / Unknown** shows every register, only the identified ones (status
+  *measured* or *inferred* in the library, FranklinWH documentation, or site notes marked
+  *unconfirmed*), or only those with no known meaning (status *unknown*, or `Reg15xxx`).
 - **Hide zeros** hides registers that read 0.
 - **JSON / CSV** download the list as filtered here. **Export…** at the top can also include them with the models (*Include FranklinWH extensions*).
 
-Columns: Addr, Register, Description, Value, Hex, Type, Acc (access), Unit.
+Columns: Addr, Register, Description, Value, Hex, Type, Acc (access), Unit, SF (scale factor),
+Status (*measured*, *inferred* or *unknown*, from the library).
 
 !!! warning
     Extension registers are undocumented by FranklinWH and can change with firmware.
@@ -129,7 +133,7 @@ It only reads.
 
 | Option | What it does |
 |---|---|
-| **Raw** | A raw register read, `start:count` (base-0 PDU addresses, up to 125 registers). Buttons fill in the known blocks: `15000:40`, `15500:14`, `16000:3`. Leave empty for no raw read. |
+| **Raw** | A raw register read, `start:count` (base-0 PDU addresses, up to 125 registers). Buttons fill in the known blocks: `15000:44`, `15500:14`, `16000:3`. Leave empty for no raw read. |
 | **Models** | Scan only these SunSpec models, e.g. `1,701-704`. |
 | **Point** | Read one point, e.g. `714.DCW`. |
 | **Detail** | How much the model scan prints: minimal, basic, values, detailed, full. |

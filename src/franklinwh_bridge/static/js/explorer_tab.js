@@ -31,7 +31,7 @@ const VENDOR_EXT_16000 = [
   { addr: 16002, name: 'BBBackupSoc',  desc: 'Backup SoC (BBBackupSoc, VPP?), not the TOU reserve (unconfirmed)', keys: ['vreg_16002'], unit: '%', access: 'R', type: 'uint16' },
 ];
 
-// 15000-15039 is undocumented by FranklinWH. The registers marked confirmed were
+// 15000-15043 is undocumented by FranklinWH. The registers marked confirmed were
 // confirmed by franklinwh-modbus (FRANKLINWH_MODBUS_EXTENSIONS.md, 2026-11-03
 // correlation run); the rest are one site's readings (PR #73, #76, #77).
 // Values stay raw, as the aGate reports them.
@@ -89,6 +89,10 @@ function explorerTab() {
     extFilter: '',
     extSuppressZeros: true,
     extKnown: '',  // '' all | 'known' (labelled from docs or notes) | 'unknown'
+    // franklinwh-modbus EXTENSION_REGISTRY, by address (api/extension-registry):
+    // its names, scale and status are shown over this file's (owner 2026-12-06).
+    extRegistry: {},
+    extRegistryVersion: '',
 
     // Point filters (model points table): '' = all
     accessFilter: '',  // '' | 'R' | 'RW'
@@ -106,7 +110,7 @@ function explorerTab() {
 
     // Export modal (#228): GET api/models/export builds and redacts it.
     // Modbus reader (#288): the franklinwh-modbus reader via api/reader/run.
-    READER_PRESETS: ['15000:40', '15500:14', '16000:3'],
+    READER_PRESETS: ['15000:44', '15500:14', '16000:3'],
     rdr: {
       open: true, raw: '15500:14', models: '', point: '', detail: 'basic',
       nz: false, match: false, running: false, out: '', error: '', elapsed: null,
@@ -134,7 +138,8 @@ function explorerTab() {
       document.addEventListener('mousemove', this._onMouseMove);
       document.addEventListener('mouseup', this._onMouseUp);
 
-      await Promise.all([this.loadGateway(), this.loadModels(), this.loadPicsData()]);
+      await Promise.all([this.loadGateway(), this.loadModels(), this.loadPicsData(),
+                         this.loadExtRegistry()]);
       // Force-refresh point values so they're populated immediately
       Alpine.store('app').refresh();
 
@@ -589,12 +594,42 @@ function explorerTab() {
       return EXT_VALUE_CACHE[addr] ?? null;
     },
 
+    async loadExtRegistry() {
+      try {
+        const r = await fetchJSON('api/extension-registry');
+        this.extRegistry = r.registers || {};
+        this.extRegistryVersion = r.library_version || '';
+      } catch (e) {
+        this.extRegistry = {};  // the bridge's own names stay
+      }
+    },
+
+    /** A row with the library's name, scale, status (and units or symbols where
+     *  this file has none) over the bridge's own definition. */
+    _withLibrary(row) {
+      const lib = this.extRegistry[String(row.addr)];
+      if (!lib) return { ...row, status: '', sf: null };
+      const known = row.known || lib.status !== 'unknown';
+      return {
+        ...row,
+        name: lib.name || row.name,
+        desc: known && row.desc === 'Unknown' ? '' : row.desc,
+        // The poller reads the library's int16 registers signed (SIGNED_VREGS).
+        type: lib.type === 'int16' ? 'int16' : row.type,
+        known,
+        unit: row.unit || lib.units || '',
+        symbols: row.symbols || lib.symbols,
+        status: lib.status || '',
+        sf: lib.sf ?? null,
+      };
+    },
+
     get vendorExtensions() {
       const pts = Alpine.store('app').points;
       const regs = [];
 
-      // 15000-15039: Undocumented vendor range
-      for (let a = 15000; a <= 15039; a++) {
+      // 15000-15043: Undocumented vendor range
+      for (let a = 15000; a <= 15043; a++) {
         const value = this._stableExt(a, pts['vreg_' + a]);
         const note = VENDOR_EXT_15000_NOTES[a];
         regs.push({
@@ -654,7 +689,7 @@ function explorerTab() {
         });
       }
 
-      return regs;
+      return regs.map(r => this._withLibrary(r));
     },
 
     get filteredExtensions() {
@@ -676,6 +711,7 @@ function explorerTab() {
           String(r.addr).includes(q) ||
           r.name.toLowerCase().includes(q) ||
           r.desc.toLowerCase().includes(q) ||
+          (r.status || '').toLowerCase().includes(q) ||
           (r.unit || '').toLowerCase().includes(q) ||
           (r.hex || '').toLowerCase().includes(q)
         );
@@ -779,6 +815,7 @@ function explorerTab() {
       const regs = this.vendorExtensions.map(x => ({
         address: x.addr, name: x.name, description: x.desc, identified: x.known,
         value: x.value, hex: x.hex, type: x.type, access: x.access, unit: x.unit,
+        scale_factor: x.sf, status: x.status,
       }));
       this.exp.extCount = regs.length;
       let content = r.content;
@@ -791,8 +828,11 @@ function explorerTab() {
       } else {
         const obj = JSON.parse(content);
         obj.franklinwh_extensions = {
-          note: 'NOT SunSpec. FranklinWH proprietary registers (15000-15039, 15500+, 16000+), '
-            + 'undocumented by FranklinWH. Names and descriptions are this bridge\'s; '
+          note: 'NOT SunSpec. FranklinWH proprietary registers (15000-15043, 15500+, 16000+), '
+            + 'undocumented by FranklinWH. Names, scale_factor and status are franklinwh-modbus '
+            + (this.extRegistryVersion ? this.extRegistryVersion + ' ' : '')
+            + 'EXTENSION_REGISTRY\'s where it lists the register, else this bridge\'s; '
+            + 'descriptions are this bridge\'s; values are raw, as read; '
             + '"identified": false means no meaning is known yet, and some identified ones '
             + 'are unconfirmed (see each description). Each address is the register number '
             + 'you read, as listed (no base offset applies to these).',
@@ -815,6 +855,8 @@ function explorerTab() {
         type: r.type,
         access: r.access,
         unit: r.unit,
+        scale_factor: r.sf,
+        status: r.status,
       }));
       this._downloadFile(
         'franklinwh_extensions.json',
@@ -824,9 +866,10 @@ function explorerTab() {
     },
 
     exportExtCSV() {
-      const rows = [['Address', 'Name', 'Description', 'Value', 'Hex', 'Type', 'Access', 'Unit']];
+      const rows = [['Address', 'Name', 'Description', 'Value', 'Hex', 'Type', 'Access', 'Unit', 'SF', 'Status']];
       for (const r of this.filteredExtensions) {
-        rows.push([r.addr, r.name, r.desc, r.value ?? '', r.hex || '', r.type, r.access, r.unit]);
+        rows.push([r.addr, r.name, r.desc, r.value ?? '', r.hex || '', r.type, r.access, r.unit,
+                   r.sf ?? '', r.status || '']);
       }
       const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
       this._downloadFile('franklinwh_extensions.csv', csv, 'text/csv');
