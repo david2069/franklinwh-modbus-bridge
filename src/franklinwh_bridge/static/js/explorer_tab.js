@@ -614,6 +614,8 @@ function explorerTab() {
         ...row,
         name: lib.name || row.name,
         desc: known && row.desc === 'Unknown' ? '' : row.desc,
+        // The poller reads the library's int16 registers signed (SIGNED_VREGS).
+        type: lib.type === 'int16' ? 'int16' : row.type,
         known,
         unit: row.unit || lib.units || '',
         symbols: row.symbols || lib.symbols,
