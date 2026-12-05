@@ -14,6 +14,11 @@ lands, not backfilled later.
 ## [Unreleased]
 
 ### Added
+- **Explorer: extension register names, scale and status from franklinwh-modbus 0.16.1.** The FranklinWH
+  extension registers panel shows the library's `EXTENSION_REGISTRY` name, SF and status (measured,
+  inferred, unknown) where it lists the register; descriptions stay the bridge's, values raw. Also in the
+  JSON/CSV exports. New `GET /api/extension-registry`. The bridge now reads 15000–15043 (was 15000–15039),
+  and 15022 and 15040 are read as int16, as the library types them. franklinwh-modbus ≥ 0.16.1.
 - **Gateway devices appear under the bridge device in Home Assistant** (#561). Each gateway device
   names the FranklinWH Modbus Bridge device as its `via_device`, so HA lists it under **Connected
   devices**, as the Direct Connect bridge does. Device names, entity_ids and history are unchanged.

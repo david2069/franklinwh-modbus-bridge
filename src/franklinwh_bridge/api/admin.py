@@ -231,6 +231,19 @@ async def get_models(request: Request, gateway_id: str | None = None):
     return {"gateway_id": gateway_id, "models": list(models.values())}
 
 
+@router.get("/extension-registry")
+async def get_extension_registry():
+    """The FranklinWH extension registers franklinwh-modbus names (EXTENSION_REGISTRY),
+    as the library publishes them: name, type, sf, units, symbols, access, status.
+    The Explorer shows these beside the values this bridge reads (owner 2026-12-06)."""
+    from importlib.metadata import version
+
+    from franklinwh_modbus import EXTENSION_REGISTRY
+
+    return {"library_version": version("franklinwh-modbus"),
+            "registers": {str(a): d for a, d in sorted(EXTENSION_REGISTRY.items())}}
+
+
 @router.get("/catalog/points")
 async def list_catalog_points(request: Request, gateway_id: str | None = None):
     """Flat list of catalog points with metadata + whether each is published

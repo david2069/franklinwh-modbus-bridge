@@ -658,6 +658,26 @@
         }
       }
     },
+    "/api/extension-registry": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Get Extension Registry",
+        "description": "The FranklinWH extension registers franklinwh-modbus names (EXTENSION_REGISTRY),\nas the library publishes them: name, type, sf, units, symbols, access, status.\nThe Explorer shows these beside the values this bridge reads (owner 2026-12-06).",
+        "operationId": "get_extension_registry_api_extension_registry_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/catalog/points": {
       "get": {
         "tags": [

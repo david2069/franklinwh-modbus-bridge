@@ -1,4 +1,4 @@
-"""#426: vendor registers (15000-15039, 15510-15513, 16000-16002) are read over the
+"""#426: vendor registers (15000-15043, 15510-15513, 16000-16002) are read over the
 library's connection, not a second TCP connection of the bridge's own.
 
 An aGate that serves one Modbus client refused the second connection, and the reads
@@ -45,9 +45,9 @@ def test_vendor_reads_use_the_library_connection(monkeypatch):
     p._read_vendor_registers(points)
 
     assert [c.args for c in ctrl.dev.client.read.call_args_list] == [
-        (15000, 40), (15500, 14), (16000, 3)]
+        (15000, 44), (15500, 14), (16000, 3)]
     assert points["vreg_16001"] == 1 and points["vreg_16000"] == 0
-    assert points["vreg_15039"] == 39
+    assert points["vreg_15039"] == 39 and points["vreg_15043"] == 43
     assert points["pv_energy_total_wh"] == (510 << 16) | 511
     # 15502-15509 are the library's values, not this read's.
     assert points["vreg_15500"] == 500 and "vreg_15502" not in points
@@ -100,3 +100,17 @@ def test_a_short_reply_is_a_failure_not_a_crash(payload, caplog):
     points: dict = {}
     p._read_vendor_registers(points)
     assert not any(k.startswith("vreg_150") for k in points)
+
+
+def test_15040_to_15043_are_read_and_int16_as_the_library_types_them():
+    # franklinwh-modbus 0.16.1 names 15040-15043; 15040 PVPowerApp is int16 (owner 2026-12-06).
+    def regs(addr, count):
+        vals = [0] * count
+        if addr == 15000:
+            vals[40], vals[43] = 0xFFF6, 7  # 15040 = -10 W
+        return struct.pack(f">{count}H", *vals)
+
+    p, _ = _poller(regs)
+    points: dict = {}
+    p._read_vendor_registers(points)
+    assert points["vreg_15040"] == -10 and points["vreg_15043"] == 7
