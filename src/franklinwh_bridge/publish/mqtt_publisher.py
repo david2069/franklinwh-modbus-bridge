@@ -226,6 +226,9 @@ class DeviceInfo:
             "name": name,
             "model": self.model,
             "manufacturer": self.manufacturer,
+            # HA lists the gateway under the bridge device's "Connected devices",
+            # as DC does. A link only: identifiers, name and entity_ids unchanged.
+            "via_device": bridge_device.identifier(prefix),
         }
         if self.serial:
             block["serial_number"] = self.serial
@@ -720,6 +723,11 @@ class MqttPublisher:
         """
         from franklinwh_bridge import __version__
 
+        # The bridge device first: each gateway device names it as via_device,
+        # and HA links only to a device it already has.
+        if not self._bridge_discovery_published:
+            await self._publish_bridge_discovery(client)
+
         total_published = 0
 
         # Publish for the legacy single-device (backward compatible)
@@ -1028,10 +1036,10 @@ class MqttPublisher:
                     # was dropped with the old connection and never sent again:
                     # a gateway added after start got no entities in HA (#412).
                     self._state.discovery_published = False
+                    self._bridge_discovery_published = False
                     if (self._has_discoverable() and not self._state.discovery_published
                             and not self._discovery_paused):
                         await self._publish_discovery(client)
-                    self._bridge_discovery_published = False
 
                     listener_task = None
                     subscribed: set[str] = set()  # short_ids whose control topics we hold

@@ -14,6 +14,9 @@ lands, not backfilled later.
 ## [Unreleased]
 
 ### Added
+- **Gateway devices appear under the bridge device in Home Assistant** (#561). Each gateway device
+  names the FranklinWH Modbus Bridge device as its `via_device`, so HA lists it under **Connected
+  devices**, as the Direct Connect bridge does. Device names, entity_ids and history are unchanged.
 - **Operating mode and active reserve changes are logged and can notify** (#559). A change made anywhere
   (the FranklinWH app, Storm Hedge, a schedule) is a WARNING line, "Operating mode changed: A → B" or
   "Active reserve changed: a% → b% (mode)", and an event row. Two notification rows: **Operating mode
