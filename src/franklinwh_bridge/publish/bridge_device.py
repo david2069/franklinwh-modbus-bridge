@@ -47,9 +47,14 @@ def discovery_topics(prefix: str, discovery_prefix: str) -> list[str]:
     ]
 
 
+def identifier(prefix: str) -> str:
+    """The bridge device's HA identifier; each gateway device names it as ``via_device``."""
+    return f"{prefix}_modbus_bridge"
+
+
 def device_block(prefix: str, app_version: str) -> dict[str, Any]:
     return {
-        "identifiers": [f"{prefix}_modbus_bridge"],
+        "identifiers": [identifier(prefix)],
         "name": "FranklinWH Modbus Bridge",
         "manufacturer": "franklinwh-modbus-bridge",
         "model": "Modbus Bridge",

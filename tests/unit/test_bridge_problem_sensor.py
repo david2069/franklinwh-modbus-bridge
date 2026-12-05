@@ -201,3 +201,43 @@ async def test_heartbeat_not_sent_is_retried_next_pass(db):
     pub.connected = True
     await mon.check(now=T0 + 15)
     assert pub.beats == [T0 + 15]
+
+
+# ── gateway devices are connected to the bridge device (as DC) ─
+
+
+class _Recorder:
+    def __init__(self):
+        self.published: list[tuple[str, dict]] = []
+
+    async def publish(self, topic, payload=None, retain=False, qos=0):
+        self.published.append((topic, json.loads(payload) if payload else {}))
+
+
+async def test_each_gateway_device_names_the_bridge_as_via_device():
+    pub = MqttPublisher(host="x", topic_prefix="fwh_mb")
+    pub.set_device_info(mp.DeviceInfo(serial="10060006A02F00000001"))
+    pub.register_device("shed", mp.DeviceInfo(serial="10060006A02F00000002",
+                                              gateway_id="shed"))
+    client = _Recorder()
+    await pub._publish_discovery(client)
+    gateway_devices = {json.dumps(p["device"], sort_keys=True)
+                       for t, p in client.published
+                       if t not in (PROBLEM_CFG, HEARTBEAT_CFG) and "device" in p}
+    assert len(gateway_devices) == 2
+    bridge_id = bridge_device.device_block("fwh_mb", "0")["identifiers"][0]
+    for dev in map(json.loads, gateway_devices):
+        assert dev["via_device"] == bridge_id
+        assert dev["via_device"] not in dev["identifiers"]
+
+
+async def test_the_bridge_device_is_announced_before_the_gateways():
+    # HA links a via_device only to a device it already has.
+    pub = MqttPublisher(host="x", topic_prefix="fwh_mb")
+    pub.register_device("shed", mp.DeviceInfo(serial="10060006A02F00000002",
+                                              gateway_id="shed"))
+    client = _Recorder()
+    await pub._publish_discovery(client)
+    topics = [t for t, _ in client.published]
+    assert topics[:2] == [PROBLEM_CFG, HEARTBEAT_CFG]
+    assert len(topics) > 2 and pub._bridge_discovery_published
