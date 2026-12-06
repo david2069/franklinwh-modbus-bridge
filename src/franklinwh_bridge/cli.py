@@ -128,8 +128,19 @@ app.add_typer(gateway_app, name="gateway")
 
 
 @gateway_app.command("diagnose")
-def gateway_diagnose(gateway_id: str = typer.Argument(..., help="Gateway ID")):
-    """Check TCP reachability for a gateway's Modbus (502) and Local API (9000) ports.
+def gateway_diagnose(
+    gateway_id: str = typer.Argument(..., help="Gateway ID"),
+    local_api: bool = typer.Option(
+        False, "--local-api",
+        help="Also check the Local API port (9000): a connection beside the Direct Connect "
+             "bridge's, so off unless asked (#565)."),
+):
+    """Check TCP reachability for a gateway's Modbus (502) port, and its Local API
+    (9000) port with --local-api.
+
+    The 502 check opens a TCP connection: while the bridge polls this gateway, that is a
+    second client on an aGate that serves one. Prefer the Web UI's Diagnose, which uses
+    the bridge's own session.
 
     This is a network-reachability check only. It deliberately does not
     attempt a live Modbus protocol read: if the bridge is already running
@@ -156,13 +167,12 @@ def gateway_diagnose(gateway_id: str = typer.Argument(..., help="Gateway ID")):
 
         host = row["host"]
         modbus_result = await tcp_probe(host, row["port"])
-        local_api_result = await tcp_probe(host, 9000)
+        checks = [(f"Modbus TCP ({row['port']})", modbus_result)]
+        if local_api:
+            checks.append(("Local API (9000)", await tcp_probe(host, 9000)))
 
         typer.echo(f"Gateway '{gateway_id}' at {host}")
-        for label, result in (
-            (f"Modbus TCP ({row['port']})", modbus_result),
-            ("Local API (9000)", local_api_result),
-        ):
+        for label, result in checks:
             if result.ok:
                 typer.echo(f"  {label}: reachable ({result.latency_ms} ms)")
             else:

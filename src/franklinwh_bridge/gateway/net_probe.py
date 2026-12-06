@@ -3,6 +3,10 @@
 Used independently by the periodic HealthChecker, the on-demand
 "test connection" endpoint, and the diagnostics tool — all three just
 want "can I open a TCP connection to host:port, and how long did it take."
+
+The aGate's Modbus TCP server serves one client. While the bridge's poller
+holds its session, none of them opens a socket: :func:`session_result` reports
+that session instead (#565 MB1/X2).
 """
 
 from __future__ import annotations
@@ -24,6 +28,8 @@ class ProbeResult:
     port: int
     latency_ms: float | None = None
     error: str | None = None
+    #: "tcp": a socket was opened; "session": the poller's own session, no socket.
+    via: str = "tcp"
 
     def to_dict(self) -> dict:
         return {
@@ -32,7 +38,22 @@ class ProbeResult:
             "port": self.port,
             "latency_ms": self.latency_ms,
             "error": self.error,
+            "via": self.via,
         }
+
+
+def session_held(inst) -> bool:
+    """The gateway's poller holds a live Modbus session: probing :502 would open
+    a second client on a server that serves one (#565)."""
+    link = getattr(inst, "link", None)
+    if inst is None or inst.config.mock or link is None:
+        return False
+    return bool(link()["link_up"])
+
+
+def session_result(inst) -> ProbeResult:
+    """:502 reachability from the poller's session, without opening a socket."""
+    return ProbeResult(ok=True, host=inst.config.host, port=inst.config.port, via="session")
 
 
 async def tcp_probe(

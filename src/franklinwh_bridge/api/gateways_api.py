@@ -25,7 +25,7 @@ from franklinwh_bridge.config import clock
 from franklinwh_bridge.config.environment import detect_environment
 from franklinwh_bridge.gateway import diagnostics as diagnostics_mod
 from franklinwh_bridge.gateway.modbus_client import paused_row
-from franklinwh_bridge.gateway.net_probe import tcp_probe
+from franklinwh_bridge.gateway.net_probe import session_held, session_result, tcp_probe
 from franklinwh_bridge.gateway.phase_detect import detect_phases, phase_matches
 from franklinwh_bridge.publish.command_handler import COMMAND_SLUGS
 from franklinwh_bridge.store import alerts as alert_store
@@ -1274,15 +1274,24 @@ async def test_gateway_tcp(gw_id: str, request: Request):
             "latency_ms": 0,
         }
 
-    result = await tcp_probe(row["host"], row["port"], gateway_id=gw_id, path="test")
+    # While the poller holds its session, that session is the answer: a probe
+    # would be a second client on a server that serves one (#565 X2).
+    registry = getattr(request.app.state, "registry", None)
+    inst = registry.get(gw_id) if registry else None
+    if session_held(inst):
+        result = session_result(inst)
+    else:
+        result = await tcp_probe(row["host"], row["port"], gateway_id=gw_id, path="test")
     return {"gateway_id": gw_id, **result.to_dict()}
 
 
 @router.post("/gateways/{gw_id}/diagnose")
-async def diagnose_gateway(gw_id: str, request: Request):
+async def diagnose_gateway(gw_id: str, request: Request, local_api: bool = False):
     """Root-cause a Modbus connectivity problem for a gateway.
 
-    Runs TCP reachability probes (Modbus port + Local API port), a live
+    Runs a TCP reachability probe of the Modbus port (not while the poller
+    holds its session: that session is the answer, #565), of the Local API
+    port only with ``?local_api=true`` (owner 2026-12-06), a live
     Modbus protocol-level read reusing the poller's existing session (never
     opens a second concurrent Modbus session — see docs/vendor-issues.md on
     concurrent-access corruption), and cross-checks the result against the
@@ -1309,7 +1318,8 @@ async def diagnose_gateway(gw_id: str, request: Request):
         }
 
     log_buffer = getattr(request.app.state, "log_buffer", None)
-    return await diagnostics_mod.run_diagnostics(inst, log_buffer=log_buffer)
+    return await diagnostics_mod.run_diagnostics(inst, log_buffer=log_buffer,
+                                                 local_api=local_api)
 
 
 # ── Gateway-scoped endpoints ─────────────────────────────────

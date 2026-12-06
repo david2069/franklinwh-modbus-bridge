@@ -16,10 +16,12 @@ from franklinwh_bridge.publish.mqtt_publisher import MqttPublisher
 
 
 def _inst(host: str) -> SimpleNamespace:
+    # Link down, so the health check probes :502 (with the link up it uses the
+    # poller's session and opens no socket, #565).
     return SimpleNamespace(
         config=SimpleNamespace(enabled=True, mock=False, host=host, port=502),
         status=SimpleNamespace(health="unknown", connected=True, polling=True),
-        link=lambda: {"link_up": True},
+        link=lambda: {"link_up": False},
     )
 
 
@@ -36,8 +38,8 @@ async def test_health_survives_gateway_added_mid_probe(monkeypatch):
     monkeypatch.setattr(hc, "_tcp_probe", probe)
     await hc._check_all()
 
-    assert instances["a"].status.health == "connected"
-    assert instances["b"].status.health == "connected"
+    assert instances["a"].status.health == "tcp_only"
+    assert instances["b"].status.health == "tcp_only"
 
 
 async def test_health_one_failing_gateway_does_not_skip_the_rest(monkeypatch):
@@ -52,7 +54,7 @@ async def test_health_one_failing_gateway_does_not_skip_the_rest(monkeypatch):
     monkeypatch.setattr(hc, "_tcp_probe", probe)
     await hc._check_all()
 
-    assert instances["good"].status.health == "connected"
+    assert instances["good"].status.health == "tcp_only"
 
 
 async def test_health_loop_keeps_running_after_a_failed_pass(monkeypatch):

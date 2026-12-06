@@ -56,7 +56,7 @@ async def test_mock_gateway_short_circuits():
 async def test_both_tcp_ports_unreachable(poller, monkeypatch):
     _stub_tcp_probe(monkeypatch, ok=False, error="Connection refused")
     inst = _make_instance(poller=poller)
-    result = await diagnostics.run_diagnostics(inst)
+    result = await diagnostics.run_diagnostics(inst, local_api=True)  # :9000 is opt-in (#565)
     assert result["checks"]["tcp_502_modbus"]["ok"] is False
     assert result["checks"]["tcp_9000_local_api"]["ok"] is False
     assert "unreachable on the network" in result["verdict"]

@@ -117,6 +117,7 @@ function settingsTab() {
     showAddGateway: false,
     newGw: { gateway_id: '', name: '', host: '', port: 502, unit_id: 1, poll_interval: 10, timeout: 10, description: '', mock: false, home_load_source: 'standard', apower_count: 1 },
     gwTestResults: {},     // per-gateway TCP test result, keyed by gateway id
+    gwDiagLocalApi: false, // Diagnose also checks :9000 (opt-in, #565)
     gwDiagResults: {},     // per-gateway diagnose result, keyed by gateway id
     gwRestartResults: {},  // per-gateway restart result, keyed by gateway id
     lifecycle: null,       // GET api/lifecycle/check: busy gateways, bridge restart support
@@ -1212,7 +1213,9 @@ function settingsTab() {
       this.gwTestResults = { ...this.gwTestResults, [gwId]: { testing: true } };
       try {
         const data = await fetchJSON(`api/gateways/${gwId}/test`, { method: 'POST' });
-        const result = (data && data.ok)
+        const result = (data && data.ok && data.via === 'session')
+          ? { ok: true, msg: `Connected to ${data.host}:${data.port}: the bridge's own session (no extra connection)`, latency: null }
+          : (data && data.ok)
           ? { ok: true, msg: `TCP OK to ${data.host}:${data.port}`, latency: data.latency_ms }
           : { ok: false, msg: data?.error || 'Connection failed', latency: null };
         this.gwTestResults = { ...this.gwTestResults, [gwId]: result };
@@ -1225,16 +1228,18 @@ function settingsTab() {
       this.gwBusy = true;
       this.gwDiagResults = { ...this.gwDiagResults, [gwId]: { testing: true } };
       try {
-        const data = await fetchJSON(`api/gateways/${gwId}/diagnose`, { method: 'POST' });
+        const q = this.gwDiagLocalApi ? '?local_api=true' : '';
+        const data = await fetchJSON(`api/gateways/${gwId}/diagnose${q}`, { method: 'POST' });
         if (!data.checks && !data.mock) {
           this.gwDiagResults = { ...this.gwDiagResults, [gwId]: { ok: false, summary: 'Diagnose failed', verdict: data.error || data.detail || 'No response from bridge' } };
           return;
         }
         const c = data.checks || {};
-        const healthy = data.mock || !!(c.tcp_502_modbus?.ok && c.tcp_9000_local_api?.ok && c.modbus_protocol?.ok);
+        const api9000 = c.tcp_9000_local_api || {};
+        const healthy = data.mock || !!(c.tcp_502_modbus?.ok && (api9000.skipped || api9000.ok) && c.modbus_protocol?.ok);
         const summary = data.mock ? 'mock — no live connection' : [
           `502:${c.tcp_502_modbus?.ok ? '✓' : '✗'}`,
-          `9000:${c.tcp_9000_local_api?.ok ? '✓' : '✗'}`,
+          `9000:${api9000.skipped ? '–' : (api9000.ok ? '✓' : '✗')}`,
           `Modbus:${c.modbus_protocol?.ok ? '✓' : '✗'}`,
         ].join(' ');
         this.gwDiagResults = {

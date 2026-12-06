@@ -28,6 +28,14 @@ lands, not backfilled later.
   changed** (on, as the Direct Connect bridge's) and **Active reserve changed** (off, ours). Neither fires
   on the first poll after a start or when a reading is unknown.
 
+### Fixed
+- **No second connection to the aGate while it is polled** (#565 MB1, X2). The health check opened a TCP
+  connection to the Modbus port every 60 s beside the poller's own session, on a server that serves one
+  client; Test, Diagnose and Force Healthcheck did the same on demand. While a gateway is polling they now
+  report the poller's session and open no socket; a gateway without a session is still probed. Diagnose's
+  check of port 9000 (the Direct Connect bridge's port) is now opt-in (a tick box; `?local_api=true`;
+  `bridge gateway diagnose --local-api`), off by default.
+
 ## [0.2.76] — 2026-12-05
 
 ### Changed
