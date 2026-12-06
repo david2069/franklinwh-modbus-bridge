@@ -7,6 +7,36 @@ The developer changelog, with every change in detail, is
 [CHANGELOG.md](https://github.com/david2069/franklinwh-modbus-bridge/blob/main/CHANGELOG.md)
 in the repository.
 
+## 0.2.77 — 2026-12-07
+
+### Added
+- **Connections to the aGate** (Logs → Health): for each gateway, the bridge's connections to the aGate's
+  Modbus port open now, how long the current one has been open, the most at once and the number opened in
+  the last hour, by part.
+- **Operating mode and active reserve changes are logged**, whatever made them (the FranklinWH app, Storm
+  Hedge, a schedule), and can notify you: **Operating mode changed** is on by default, **Active reserve
+  changed** off (Settings → Home Assistant → notifications).
+- **Gateway devices are listed under the FranklinWH Modbus Bridge device** in Home Assistant (Connected
+  devices). Names, entity IDs and history are unchanged.
+- **SunSpec Explorer:** the FranklinWH extension registers show the Modbus library's names, scale factor
+  and status (measured, inferred, unknown). The bridge also reads 15040–15043.
+
+### Changed
+- Updated the Modbus library (`franklinwh-modbus`) to 0.17.0: a command the aGate refuses no longer makes
+  the library reconnect and rescan.
+
+### Fixed
+- **No second connection to the aGate while it's polled.** The aGate serves one Modbus client, but the
+  60-second health check, Test, Diagnose and Force Healthcheck each opened another connection. While a
+  gateway polls they now use its own connection. Diagnose checks port 9000 (the Direct Connect bridge's)
+  only when you tick it.
+- **A gateway that can't connect at start is retried** (5 s, doubling to every 60 s), for example while
+  another client holds the aGate. It used to stay down until restarted.
+- **Reconnects slow down while the aGate doesn't answer** (10, 20, 40, then every 60 s) instead of every
+  10 s for the whole outage.
+- Diagnose's Modbus check can no longer overlap a poll, and stopping a gateway while it's connecting leaves
+  no connection open.
+
 ## 0.2.76 — 2026-12-05
 
 ### Added
