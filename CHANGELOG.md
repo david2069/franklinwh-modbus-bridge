@@ -39,7 +39,8 @@ lands, not backfilled later.
   busy with another client (or off), it stayed down until the bridge or the gateway was restarted. The first
   connect is now retried after 5 s, doubling to every 60 s, until it works; Stop ends the retries.
 - **Reconnects back off while the aGate doesn't answer** (#565 MB3). A failed reconnect didn't count towards the
-  back-off, so an outage was retried every 5–10 s for its whole length; it now grows 10, 20, 40, 60 s.
+  back-off, so an outage was retried every 5–10 s for its whole length; it now grows 10, 20, 40, 60 s
+  (5, 10, 20, 40, 60 s when the first connect fails).
 
 ## [0.2.76] — 2026-12-05
 

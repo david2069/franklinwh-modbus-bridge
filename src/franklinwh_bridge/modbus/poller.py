@@ -943,7 +943,9 @@ class ModbusPoller:
                     points[vreg_key] = int(val)
 
     def _backoff_delay(self) -> float:
-        return min(5.0 * (2**self._state.consecutive_errors), 60.0)
+        # Called after the failure is counted: 1 error -> 5 s (a failed first
+        # connect), 2 -> 10 s (a lost session, then its failed reconnect), ... 60 s.
+        return min(5.0 * (2 ** max(self._state.consecutive_errors - 1, 0)), 60.0)
 
     @property
     def worker_name(self) -> str:

@@ -31,8 +31,21 @@ async def test_failed_reconnects_back_off_to_60_s():
     for _ in range(5):
         assert await p._connect() is False
         delays.append(p._backoff_delay())
-    assert delays == [10.0, 20.0, 40.0, 60.0, 60.0]
+    assert delays == [5.0, 10.0, 20.0, 40.0, 60.0]
     assert p.state.errors_total == 5
+
+
+async def test_a_lost_session_backs_off_10_20_40_60():
+    # The poll that loses the session counts one error; each failed reconnect another.
+    ctrl = MagicMock()
+    ctrl.connect.return_value = False
+    p = ModbusPoller(controller=ctrl, sample_bus=SampleBus(), gateway_id="gw")
+    p.state.consecutive_errors = 1  # the failed poll (_run_loop)
+    delays = []
+    for _ in range(5):
+        await p._connect()
+        delays.append(p._backoff_delay())
+    assert delays == [10.0, 20.0, 40.0, 60.0, 60.0]
 
 
 async def test_a_good_connect_after_failures_is_reported_with_the_count(caplog):
@@ -92,6 +105,7 @@ async def test_a_failed_first_connect_is_retried_with_a_growing_wait(db, sleeps)
     g = _gateway(db, [False, ConnectionRefusedError("busy"), False, False, False, False, True])
     assert await g._first_connect() is True
     assert g.controller.connects == 7
+    assert g.status.last_error is None
     assert sleeps == [5.0, 10.0, 20.0, 40.0, 60.0, 60.0]
 
 

@@ -480,6 +480,8 @@ class GatewayInstance:
             except Exception as exc:
                 connected, error = False, str(exc) or type(exc).__name__
             if connected:
+                if attempts:
+                    self.status.last_error = None  # the retries' error is over
                 return True
             if self.status.serial_refused:
                 return False

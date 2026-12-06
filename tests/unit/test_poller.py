@@ -112,8 +112,8 @@ async def test_poller_backoff_grows():
     poller = ModbusPoller(MagicMock(), SampleBus(), poll_interval=1)
     poller._state.consecutive_errors = 0
     assert poller._backoff_delay() == 5.0
-    poller._state.consecutive_errors = 3
-    assert poller._backoff_delay() == 40.0
+    poller._state.consecutive_errors = 3  # counted before the wait: 1 -> 5 s (#565)
+    assert poller._backoff_delay() == 20.0
     poller._state.consecutive_errors = 10
     assert poller._backoff_delay() == 60.0
 
