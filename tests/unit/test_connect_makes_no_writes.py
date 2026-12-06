@@ -44,6 +44,13 @@ class _Client:
     def connect(self) -> None:
         pass
 
+    # franklinwh-modbus 0.17+ wraps the client's read/write to count connections (#180 there).
+    def read(self, *a, **kw) -> bytes:
+        raise NotImplementedError
+
+    def write(self, *a, **kw) -> None:
+        raise NotImplementedError
+
 
 class _Device:
     """Stands in for pysunspec2's TCP device: no network, no models."""

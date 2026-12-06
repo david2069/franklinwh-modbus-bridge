@@ -28,6 +28,13 @@ lands, not backfilled later.
   changed** (on, as the Direct Connect bridge's) and **Active reserve changed** (off, ours). Neither fires
   on the first poll after a start or when a reading is unknown.
 
+### Changed
+- **franklinwh-modbus 0.16.1 → 0.17.0** (`>=0.17.0,<0.18`, image `FWM_REF=v0.17.0`; library #180). What changes for
+  users: a Modbus exception from the aGate (for example a refused Force Charge, #534) no longer makes the library
+  reconnect and rescan every SunSpec model; only network errors do. A failed scan no longer leaves a socket open.
+  The bridge keeps one persistent connection, so the library's per-call connection fix (`persistent=False`) doesn't
+  change its traffic.
+
 ### Fixed
 - **No second connection to the aGate while it is polled** (#565 MB1, X2). The health check opened a TCP
   connection to the Modbus port every 60 s beside the poller's own session, on a server that serves one
