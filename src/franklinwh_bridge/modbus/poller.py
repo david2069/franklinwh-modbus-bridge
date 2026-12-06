@@ -293,7 +293,12 @@ class ModbusPoller:
                 return False
 
     def _count_failed_attempt(self) -> None:
-        """A reconnect that failed is a poll that read nothing (#434)."""
+        """A reconnect that failed is a poll that read nothing (#434).
+
+        It counts towards the back-off too: a failed connect left
+        ``consecutive_errors`` as it was, so an outage was retried every 5-10 s
+        instead of backing off to 60 s (#565 MB3)."""
+        self._state.consecutive_errors += 1
         self._state.errors_total += 1
         if self._stats:
             self._stats.record_poll("error")

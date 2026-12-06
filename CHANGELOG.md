@@ -35,6 +35,11 @@ lands, not backfilled later.
   report the poller's session and open no socket; a gateway without a session is still probed. Diagnose's
   check of port 9000 (the Direct Connect bridge's port) is now opt-in (a tick box; `?local_api=true`;
   `bridge gateway diagnose --local-api`), off by default.
+- **A gateway whose first connection fails is retried** (#448, #565 X1). Added or started while the aGate was
+  busy with another client (or off), it stayed down until the bridge or the gateway was restarted. The first
+  connect is now retried after 5 s, doubling to every 60 s, until it works; Stop ends the retries.
+- **Reconnects back off while the aGate doesn't answer** (#565 MB3). A failed reconnect didn't count towards the
+  back-off, so an outage was retried every 5–10 s for its whole length; it now grows 10, 20, 40, 60 s.
 
 ## [0.2.76] — 2026-12-05
 
