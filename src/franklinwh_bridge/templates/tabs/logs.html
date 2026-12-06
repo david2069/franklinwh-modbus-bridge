@@ -483,6 +483,45 @@
         <div x-show="!r.gateways.length" class="card text-xs text-slate-500">No gateway configured.</div>
       </div>
     </template>
+
+    <!-- Connections to the aGate (owner 2026-12-06): this bridge's Modbus TCP (:502)
+         connections per gateway. logs_tab.js connectionsCard(). -->
+    <div x-data="connectionsCard()" x-effect="$store.app.activeTab === 'logs' && $store.app.logsSection === 'health' && load()"
+         class="card mt-4" data-testid="connections-card">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Connections to the aGate (Modbus TCP 502)</div>
+        <button type="button" class="btn btn-sm btn-secondary !py-1 !text-xs" @click="load(true)" :disabled="busy"
+                data-testid="connections-refresh">Refresh</button>
+      </div>
+      <div x-show="loaded && !rows.length" class="text-xs text-slate-500">No running gateway.</div>
+      <template x-for="(c, i) in rows" :key="c.gateway_id">
+        <div :class="i ? 'pt-2 mt-2 border-t border-white/[0.06]' : ''"
+             :data-testid="'connections-' + c.gateway_id">
+          <div class="text-xs font-semibold mb-1 break-words" style="color:var(--text-primary)"
+               x-text="c.name + ' · ' + c.host + ':' + c.port"></div>
+          <table class="w-full text-xs">
+            <tbody>
+              <tr><td class="py-0.5 text-slate-400">Open now</td>
+                  <td class="py-0.5 text-right font-mono" data-testid="conn-open-now"
+                      x-text="c.open_now == null ? 'not measured' : c.open_now"></td></tr>
+              <tr><td class="py-0.5 text-slate-400">Poller session open for</td>
+                  <td class="py-0.5 text-right font-mono" x-text="c.session_open_s == null ? '—' : dur(c.session_open_s)"></td></tr>
+              <tr><td class="py-0.5 text-slate-400">Most at once (last hour)</td>
+                  <td class="py-0.5 text-right font-mono" data-testid="conn-most"
+                      x-text="c.most_at_once == null ? 'not measured' : c.most_at_once"></td></tr>
+              <tr><td class="py-0.5 text-slate-400 align-top">Opened in the last hour</td>
+                  <td class="py-0.5 text-right font-mono break-words" data-testid="conn-opened"
+                      x-text="c.opened_last_hour + (Object.keys(c.by_part).length ? ' (' + parts(c.by_part) + ')' : '')"></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+      <p class="text-[11px] text-slate-500 mt-3">
+        This bridge's own connections to each aGate's Modbus TCP port only: the FranklinWH app, the Direct Connect bridge
+        or another integration aren't visible here. The aGate serves one Modbus client: while polling, one connection is
+        expected. "Most at once" is sampled at each poll; "not measured" where the host can't count sockets.
+      </p>
+    </div>
   </div>
 
 </div>

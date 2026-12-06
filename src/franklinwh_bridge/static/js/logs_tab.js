@@ -429,3 +429,49 @@ function healthReport() {
     },
   };
 }
+
+// Connections to the aGate (owner 2026-12-06): this bridge's Modbus TCP (:502)
+// connections per running real gateway, from api/gateways/{id}/connections.
+const CONNECTION_PARTS = {
+  poller: 'Poller', startup: 'Start-up', health: 'Health check', test: 'Test',
+  diagnostics: 'Diagnose', library_reconnect: 'Library reconnect',
+};
+
+function connectionsCard() {
+  return {
+    rows: [],
+    loaded: false,
+    busy: false,
+    _at: 0,
+
+    async load(force = false) {
+      if (this.busy || (!force && Date.now() - this._at < 5000)) return;
+      this.busy = true;
+      try {
+        // Running real gateways only (as Settings' gwRunning): the API 404s the rest.
+        const gws = (Alpine.store('app').gatewayList || []).filter(g => !g.mock
+          && !['stopped', 'paused', 'disabled', 'unconfigured'].includes(g.health));
+        const got = await Promise.all(gws.map(g =>
+          fetchJSON(`api/gateways/${encodeURIComponent(g.id)}/connections`).catch(() => null)));
+        this.rows = got.filter(r => r && r.gateway_id);
+        this.loaded = true;
+        this._at = Date.now();
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    parts(byPart) {
+      return Object.entries(byPart).sort((a, b) => b[1] - a[1])
+        .map(([k, n]) => `${CONNECTION_PARTS[k] || k} ${n}`).join(' · ');
+    },
+
+    dur(s) {
+      s = Math.round(s);
+      if (s < 60) return `${s} s`;
+      if (s < 3600) return `${Math.floor(s / 60)} min`;
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+      return h < 48 ? `${h} h ${m} min` : `${Math.floor(h / 24)} d ${h % 24} h`;
+    },
+  };
+}

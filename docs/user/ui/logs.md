@@ -165,3 +165,20 @@ day just ended: state of health, rated and available capacity, charge level, the
 lifetime energy counters, and the day's alert, alarm, warning and error counts. These rows
 are kept for good, so later reports can show trends over months. The API returns them at
 `GET /api/health/snapshots`.
+
+### Connections to the aGate
+
+Under the reports, the **Connections to the aGate (Modbus TCP 502)** card shows, for each running
+gateway, this bridge's own connections to the aGate's Modbus TCP port. The aGate serves one Modbus
+client, so while a gateway is polling one connection is expected. **Refresh** reads it again.
+
+| Row | What it shows |
+|---|---|
+| Open now | Connections from the bridge to the aGate's port 502 right now. *not measured* where the host can't count sockets (a development run on macOS). |
+| Poller session open for | How long the poller's connection has been open. |
+| Most at once (last hour) | The most connections seen at once, sampled at each poll. |
+| Opened in the last hour | Connections the bridge opened in the last 60 minutes, by part: Poller (a reconnect), Start-up, Health check and Test (only when the gateway isn't polling), Diagnose, and Library reconnect (franklinwh-modbus rescanning after a network error). |
+
+Only port 502 is counted: it's the only port the bridge uses. The FranklinWH app, the Direct
+Connect bridge or another integration are not visible here. The API returns the card's data at
+`GET /api/gateways/{id}/connections`.
