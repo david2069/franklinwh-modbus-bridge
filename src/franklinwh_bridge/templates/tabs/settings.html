@@ -375,7 +375,7 @@
                         :title="gwTestResults[gw.id]?.msg || ''"
                         x-text="gwTestResults[gw.id]?.testing ? '…' :
                                 (gwTestResults[gw.id]?.ok
-                                  ? '✓ ' + (gwTestResults[gw.id]?.latency ?? '') + 'ms'
+                                  ? '✓ ' + (gwTestResults[gw.id]?.latency != null ? gwTestResults[gw.id].latency + 'ms' : 'session')
                                   : '✗ ' + (gwTestResults[gw.id]?.msg || ''))"></span>
                   <button @click="startEditGw(gw)" :disabled="gwBusy"
                           class="text-[10px] text-slate-400 hover:text-cyan-400 border border-slate-600/50 rounded px-1.5 py-0.5"
@@ -609,6 +609,12 @@
                       title="Close the Modbus connection for a while, e.g. for a test with another client. It resumes by itself."
                       class="btn btn-sm btn-secondary !py-1 !text-xs">Pause…</button>
             </div>
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-400 mb-2 cursor-pointer select-none"
+                   title="Port 9000 is the aGate's Direct Connect port: checking it opens a connection beside the Direct Connect bridge's.">
+              <input type="checkbox" x-model="gwDiagLocalApi" data-testid="edit-gw-diag-local-api"
+                     class="rounded border-slate-600 bg-slate-800 text-cyan-500 w-3 h-3">
+              Diagnose also checks port 9000 (Local API; a connection beside the Direct Connect bridge's)
+            </label>
 
             <!-- Modbus client pause (#554): status, form and result stay in this dialog -->
             <div x-show="gwPaused(gwRow(editGw?.id))" data-testid="edit-gw-paused"
@@ -654,7 +660,7 @@
                  :class="gwTestResults[editGw?.id]?.testing ? 'text-slate-500' : (gwTestResults[editGw?.id]?.ok ? 'text-emerald-400' : 'text-red-400')"
                  x-text="gwTestResults[editGw?.id]?.testing ? 'Testing…' :
                          (gwTestResults[editGw?.id]?.ok
-                           ? '✓ ' + gwTestResults[editGw?.id]?.msg + ' (' + gwTestResults[editGw?.id]?.latency + ' ms)'
+                           ? '✓ ' + gwTestResults[editGw?.id]?.msg + (gwTestResults[editGw?.id]?.latency != null ? ' (' + gwTestResults[editGw?.id]?.latency + ' ms)' : '')
                            : '✗ ' + gwTestResults[editGw?.id]?.msg)"></div>
 
             <!-- Diagnose result: per-check breakdown + full verdict -->
@@ -667,13 +673,16 @@
                   <template x-if="gwDiagResults[editGw?.id]?.checks">
                     <div class="flex flex-wrap gap-x-4 gap-y-1 font-mono mb-2">
                       <template x-for="[label, key] in [['TCP 502 (Modbus)', 'tcp_502_modbus'], ['TCP 9000 (Local API)', 'tcp_9000_local_api'], ['Modbus protocol read', 'modbus_protocol']]" :key="key">
-                        <span :class="gwDiagResults[editGw?.id]?.checks[key]?.ok ? 'text-emerald-400' : 'text-red-400'">
-                          <span x-text="gwDiagResults[editGw?.id]?.checks[key]?.ok ? '✓' : '✗'"></span>
+                        <span :data-testid="'edit-gw-diag-' + key"
+                              :class="gwDiagResults[editGw?.id]?.checks[key]?.skipped ? 'text-slate-500' : (gwDiagResults[editGw?.id]?.checks[key]?.ok ? 'text-emerald-400' : 'text-red-400')">
+                          <span x-text="gwDiagResults[editGw?.id]?.checks[key]?.skipped ? '–' : (gwDiagResults[editGw?.id]?.checks[key]?.ok ? '✓' : '✗')"></span>
                           <span x-text="label"></span>
                           <span class="text-slate-500" x-show="gwDiagResults[editGw?.id]?.checks[key]?.latency_ms != null"
                                 x-text="'(' + gwDiagResults[editGw?.id]?.checks[key]?.latency_ms + ' ms)'"></span>
                           <span class="text-slate-500" x-show="gwDiagResults[editGw?.id]?.checks[key]?.error"
                                 x-text="'— ' + gwDiagResults[editGw?.id]?.checks[key]?.error"></span>
+                          <span class="text-slate-500" x-show="gwDiagResults[editGw?.id]?.checks[key]?.skipped">not checked</span>
+                          <span class="text-slate-500" x-show="gwDiagResults[editGw?.id]?.checks[key]?.via === 'session'">— the bridge's own session</span>
                         </span>
                       </template>
                     </div>

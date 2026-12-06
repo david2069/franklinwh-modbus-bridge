@@ -130,9 +130,13 @@ Modbus link. Every poll interval change is recorded (see [Admin actions](#admin-
 
 | Button | What it does |
 |---|---|
-| **Test** | A TCP connection test, with latency. |
-| **Diagnose** | Three checks: TCP 502 (Modbus), TCP 9000 (the aGate's local API) and a Modbus protocol read, each ✓ or ✗ with latency and a verdict. Read-only. |
-| **Force Healthcheck** | Re-checks health now instead of waiting for the next poll, and shows the result. |
+| **Test** | While the gateway is polling: reports the bridge's own Modbus session ("the bridge's own session (no extra connection)"). Otherwise a TCP connection test to the Modbus port, with latency. |
+| **Diagnose** | Three checks: TCP 502 (Modbus), TCP 9000 (the aGate's local API) and a Modbus protocol read, each ✓, ✗ or – (not checked) with latency and a verdict. Read-only. While the gateway is polling, 502 is the bridge's own session, not a new connection. 9000 is checked only when **Diagnose also checks port 9000** is ticked: it is the Direct Connect bridge's port, so the check opens a connection beside that bridge's. |
+| **Force Healthcheck** | Re-checks health now instead of waiting for the next check, and shows the result. While the gateway is polling the answer is its session; otherwise a TCP connection test. |
+
+The aGate's Modbus TCP server serves one client. While a gateway is polling, none of these
+buttons, and not the bridge's 60-second health check either, opens a second connection to it
+(#565).
 | **Restart** | Drops the Modbus connection and reconnects from scratch, without restarting the bridge. Use it for a stuck session. It asks first (see below). |
 | **Stop polling** / **Start polling** | The same as the gateway's switch in the list: Stop polling stops polling, closes the Modbus connection and keeps the gateway stopped across bridge restarts. It asks first (see below). Start polling starts it again. The result shows in the dialog. |
 | **Pause…** | Closes the Modbus connection for a while, for example so another Modbus client can use the aGate for a test, then reconnects by itself. Choose 15 min, 30 min, 1 h or *until…* a date and time (at most 24 h), and an optional reason. While paused, the dialog says "Paused until 20:25 (reason), by …" with **Resume now**, and the list shows a *paused until* chip. A pause lasts across a bridge restart. It is refused while a battery command runs; the result then offers **Release and pause**. A scheduled battery command that comes due during a pause is recorded as missed in the Activity Log and is not run when the pause ends. Start, Stop and Restart end a pause. |

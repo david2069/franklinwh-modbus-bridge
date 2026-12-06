@@ -17,7 +17,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from franklinwh_bridge import workers
-from franklinwh_bridge.gateway.net_probe import tcp_probe
+from franklinwh_bridge.gateway.net_probe import session_held, tcp_probe
 
 if TYPE_CHECKING:
     from franklinwh_bridge.gateway.instance import GatewayInstance
@@ -93,13 +93,7 @@ class HealthChecker:
         if inst.config.mock:
             inst.status.health = "connected" if inst.status.polling else "unknown"
         else:
-            tcp_ok = await self._tcp_probe(host, port, gw_id)
-            if not tcp_ok:
-                inst.status.health = "unreachable"
-            elif inst.status.polling and inst.link()["link_up"]:
-                inst.status.health = "connected"
-            else:
-                inst.status.health = "tcp_only"
+            inst.status.health = await self._assess(inst, gw_id)
 
         if inst.status.health != old_health:
             logger.info(
@@ -122,11 +116,15 @@ class HealthChecker:
         if inst.config.mock:  # no socket to probe — see _check_all
             inst.status.health = "connected" if inst.status.polling else "unknown"
             return inst.status.health
-        tcp_ok = await self._tcp_probe(inst.config.host, inst.config.port, gateway_id)
-        if not tcp_ok:
-            inst.status.health = "unreachable"
-        elif inst.status.polling and inst.link()["link_up"]:
-            inst.status.health = "connected"
-        else:
-            inst.status.health = "tcp_only"
+        inst.status.health = await self._assess(inst, gateway_id)
         return inst.status.health
+
+    async def _assess(self, inst: GatewayInstance, gw_id: str) -> str:
+        """Health of a real gateway. While the poller holds its session that is
+        the answer: no second socket to a server that serves one client (#565
+        MB1). Only a gateway without a session is TCP-probed."""
+        if inst.status.polling and session_held(inst):
+            return "connected"
+        if not await self._tcp_probe(inst.config.host, inst.config.port, gw_id):
+            return "unreachable"
+        return "tcp_only"

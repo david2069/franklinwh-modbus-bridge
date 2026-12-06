@@ -1523,7 +1523,9 @@ Access: admin role.
 
 Root-cause a Modbus connectivity problem for a gateway.
 
-Runs TCP reachability probes (Modbus port + Local API port), a live
+Runs a TCP reachability probe of the Modbus port (not while the poller
+holds its session: that session is the answer, #565), of the Local API
+port only with ``?local_api=true`` (owner 2026-12-06), a live
 Modbus protocol-level read reusing the poller's existing session (never
 opens a second concurrent Modbus session — see docs/vendor-issues.md on
 concurrent-access corruption), and cross-checks the result against the
@@ -1535,6 +1537,7 @@ Access: admin role.
 | Parameter | In | Type | Required |
 |---|---|---|---|
 | `gw_id` | path | string | yes |
+| `local_api` | query | boolean | no |
 
 ### `GET /api/gateways/{gw_id}/points` { #get-api-gateways-gw-id-points }
 

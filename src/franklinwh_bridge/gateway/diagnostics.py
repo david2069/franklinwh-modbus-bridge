@@ -20,14 +20,21 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING, Any
 
-from franklinwh_bridge.gateway.net_probe import tcp_probe
+from franklinwh_bridge.gateway.net_probe import session_held, session_result, tcp_probe
 
 if TYPE_CHECKING:
     from franklinwh_bridge.gateway.instance import GatewayInstance
 
 # aGate's second local channel (franklinwh-local), same IP as Modbus.
 # Not yet a bridge dependency/config field — TCP reachability only for now.
+# Opt-in (owner 2026-12-06, #565 X2): it is a connection beside the Direct
+# Connect bridge's, so it is only made when asked for.
 LOCAL_API_PORT = 9000
+LOCAL_API_SKIPPED = {
+    "ok": None, "skipped": True, "latency_ms": None, "error": None,
+    "note": ("Not checked: it opens a connection beside the Direct Connect bridge's. "
+             "Ask for it to check."),
+}
 
 # How far back to look in the shared log ring buffer for the specific
 # "Extra point reads failed" warning that indicates a silently-broken
@@ -38,8 +45,12 @@ _RECENT_WARNING_WINDOW_S = 300
 _EXTRA_READ_WARNING_SUBSTR = "Extra point reads failed"
 
 
-async def run_diagnostics(inst: GatewayInstance, log_buffer: Any | None = None) -> dict:
-    """Run all connectivity checks for one gateway and return a report dict."""
+async def run_diagnostics(inst: GatewayInstance, log_buffer: Any | None = None,
+                          local_api: bool = False) -> dict:
+    """Run all connectivity checks for one gateway and return a report dict.
+
+    :502 is not probed while the poller holds its session (one client, #565);
+    :9000 is probed only with ``local_api``."""
     if inst.config.mock:
         return {
             "gateway_id": inst.gateway_id,
@@ -58,8 +69,11 @@ async def run_diagnostics(inst: GatewayInstance, log_buffer: Any | None = None) 
     host = inst.config.host
     port = inst.config.port
 
-    tcp_modbus = await tcp_probe(host, port, gateway_id=inst.gateway_id, path="diagnostics")
-    tcp_local_api = await tcp_probe(host, LOCAL_API_PORT)
+    if session_held(inst):
+        tcp_modbus = session_result(inst)
+    else:
+        tcp_modbus = await tcp_probe(host, port, gateway_id=inst.gateway_id, path="diagnostics")
+    tcp_local_api = await tcp_probe(host, LOCAL_API_PORT) if local_api else None
 
     if inst.poller is not None and hasattr(inst.poller, "probe_protocol"):
         protocol = await inst.poller.probe_protocol()
@@ -77,7 +91,7 @@ async def run_diagnostics(inst: GatewayInstance, log_buffer: Any | None = None) 
 
     verdict = _build_verdict(
         tcp_modbus=tcp_modbus.ok,
-        tcp_local_api=tcp_local_api.ok,
+        tcp_local_api=tcp_local_api.ok if tcp_local_api is not None else None,
         protocol=protocol,
         poller_state=poller_state,
         recent_warnings=recent_warnings,
@@ -88,7 +102,8 @@ async def run_diagnostics(inst: GatewayInstance, log_buffer: Any | None = None) 
         "timestamp": time.time(),
         "checks": {
             "tcp_502_modbus": tcp_modbus.to_dict(),
-            "tcp_9000_local_api": tcp_local_api.to_dict(),
+            "tcp_9000_local_api": (tcp_local_api.to_dict() if tcp_local_api is not None
+                                   else dict(LOCAL_API_SKIPPED)),
             "modbus_protocol": protocol,
         },
         "poller_state": poller_state,
@@ -145,11 +160,18 @@ def _count_recent_extra_read_warnings(log_buffer: Any | None) -> int:
 def _build_verdict(
     *,
     tcp_modbus: bool,
-    tcp_local_api: bool,
+    tcp_local_api: bool | None,
     protocol: dict,
     poller_state: dict | None,
     recent_warnings: int,
 ) -> str:
+    if not tcp_modbus and tcp_local_api is None:
+        return (
+            "The Modbus port (502) can't be opened. Check the aGate's power and "
+            "network connection and the configured host/IP; checking the Local API "
+            "port (9000) too tells a network problem from a Modbus-only one."
+        )
+
     if not tcp_modbus and not tcp_local_api:
         return (
             "aGate appears unreachable on the network — neither the Modbus "

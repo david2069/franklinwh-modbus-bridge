@@ -4160,7 +4160,7 @@
           "gateways"
         ],
         "summary": "Diagnose Gateway",
-        "description": "Root-cause a Modbus connectivity problem for a gateway.\n\nRuns TCP reachability probes (Modbus port + Local API port), a live\nModbus protocol-level read reusing the poller's existing session (never\nopens a second concurrent Modbus session \u2014 see docs/vendor-issues.md on\nconcurrent-access corruption), and cross-checks the result against the\npoller's own reported state to catch cases where the poller thinks it's\nfine but isn't.",
+        "description": "Root-cause a Modbus connectivity problem for a gateway.\n\nRuns a TCP reachability probe of the Modbus port (not while the poller\nholds its session: that session is the answer, #565), of the Local API\nport only with ``?local_api=true`` (owner 2026-12-06), a live\nModbus protocol-level read reusing the poller's existing session (never\nopens a second concurrent Modbus session \u2014 see docs/vendor-issues.md on\nconcurrent-access corruption), and cross-checks the result against the\npoller's own reported state to catch cases where the poller thinks it's\nfine but isn't.",
         "operationId": "diagnose_gateway_api_gateways__gw_id__diagnose_post",
         "parameters": [
           {
@@ -4170,6 +4170,16 @@
             "schema": {
               "type": "string",
               "title": "Gw Id"
+            }
+          },
+          {
+            "name": "local_api",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Local Api"
             }
           }
         ],
