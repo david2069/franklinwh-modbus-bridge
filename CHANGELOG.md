@@ -41,6 +41,11 @@ lands, not backfilled later.
 - **Reconnects back off while the aGate doesn't answer** (#565 MB3). A failed reconnect didn't count towards the
   back-off, so an outage was retried every 5–10 s for its whole length; it now grows 10, 20, 40, 60 s
   (5, 10, 20, 40, 60 s when the first connect fails).
+- **Diagnose's Modbus read no longer overlaps a poll** (#565 MB4). On a timeout the gateway lock was released while
+  the read went on, so the next poll could share the socket with it; the read now holds the lock (and the library's
+  I/O lock) until it ends, bounded by the socket timeout.
+- **Stopping a gateway while it is still connecting leaves no connection open** (#565 MB5). The first connect could
+  finish after Stop's disconnect; Stop now waits for it and closes it.
 
 ## [0.2.76] — 2026-12-05
 

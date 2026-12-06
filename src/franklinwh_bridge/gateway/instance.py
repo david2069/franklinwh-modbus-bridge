@@ -267,6 +267,8 @@ class GatewayInstance:
         self.reader_fn: Any | None = None  # for POST /api/models/refresh
 
         self._init_task: asyncio.Task | None = None
+        # The first connect's thread, while it runs: stop() waits for it (#565 MB5).
+        self._connecting: asyncio.Future | None = None
         # Set from the library's thread after a reconnect; the next sample
         # re-reads the nameplate (#307).
         self._rediscover_due = False
@@ -473,9 +475,12 @@ class GatewayInstance:
         delay, attempts = FIRST_CONNECT_RETRY_S, 0
         while True:
             try:
-                connected = await asyncio.to_thread(
+                # Shielded: cancelling start-up (Stop) must not orphan the thread,
+                # whose socket stop() then closes (#565 MB5).
+                self._connecting = asyncio.ensure_future(asyncio.to_thread(
                     self._tracked, self.controller.connect, "connect", "startup",
-                )
+                ))
+                connected = await asyncio.shield(self._connecting)
                 error = None
             except Exception as exc:
                 connected, error = False, str(exc) or type(exc).__name__
@@ -781,6 +786,17 @@ class GatewayInstance:
 
         if self.poller:
             await self.poller.stop()
+
+        # A first connect still running in its thread can finish after the
+        # disconnect above and leave a socket open with no poller (#565 MB5).
+        pending = self._connecting
+        if pending is not None and not pending.done():
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(asyncio.shield(pending),
+                                       timeout=float(self.config.timeout or 10) + 5)
+            if self.controller is not None:
+                with contextlib.suppress(Exception):
+                    await asyncio.to_thread(self.controller.disconnect)
 
         self.status.polling = False
         self.status.connected = False
