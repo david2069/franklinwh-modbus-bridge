@@ -209,13 +209,19 @@ class ModbusPoller:
             model = self._controller.get_model(713) or self._controller.get_model(1)
             if model is None:
                 raise RuntimeError("No cached SunSpec model available to probe")
-            with link_stats.track(self._gateway_id, "diag", "diagnostics"):
+            # model.read() is not a library @_io method: take its I/O lock too,
+            # so no library call shares the socket with this read (#565 MB4).
+            io_lock = getattr(self._controller, "_io_lock", None) or contextlib.nullcontext()
+            with io_lock, link_stats.track(self._gateway_id, "diag", "diagnostics"):
                 model.read()
 
         t0 = time.monotonic()
         try:
+            # No asyncio.wait_for: on its timeout the lock was released while the
+            # thread kept reading, and the next poll shared the socket with it
+            # (#565 MB4). The socket's own timeout bounds the read.
             async with self._modbus_lock:
-                await asyncio.wait_for(asyncio.to_thread(_read), timeout=self._timeout)
+                await asyncio.to_thread(_read)
             return {
                 "ok": True,
                 "latency_ms": round((time.monotonic() - t0) * 1000, 1),
