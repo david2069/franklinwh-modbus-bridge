@@ -4481,6 +4481,49 @@
         }
       }
     },
+    "/api/gateways/{gw_id}/connections": {
+      "get": {
+        "tags": [
+          "gateways"
+        ],
+        "summary": "Get Connections",
+        "description": "This bridge's Modbus TCP connections to a gateway's aGate: open now, the\nsession's age, the most at once and the connections opened in the last hour\nby part (poller, start-up, health check, Test, Diagnose, library reconnect).",
+        "operationId": "get_connections_api_gateways__gw_id__connections_get",
+        "parameters": [
+          {
+            "name": "gw_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Gw Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/gateways/{gw_id}/link-stats": {
       "get": {
         "tags": [
@@ -10275,6 +10318,84 @@
           "ended_at"
         ],
         "title": "ConnectionOutage"
+      },
+      "ConnectionsResponse": {
+        "properties": {
+          "gateway_id": {
+            "type": "string",
+            "title": "Gateway Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "host": {
+            "type": "string",
+            "title": "Host"
+          },
+          "port": {
+            "type": "integer",
+            "title": "Port"
+          },
+          "open_now": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Now"
+          },
+          "session_open_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Open S"
+          },
+          "opened_last_hour": {
+            "type": "integer",
+            "title": "Opened Last Hour"
+          },
+          "by_part": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Part"
+          },
+          "most_at_once": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most At Once"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gateway_id",
+          "name",
+          "host",
+          "port",
+          "open_now",
+          "session_open_s",
+          "opened_last_hour",
+          "by_part",
+          "most_at_once"
+        ],
+        "title": "ConnectionsResponse",
+        "description": "The Connections card (owner 2026-12-06): this bridge's Modbus TCP (:502)\nconnections to one aGate. Only :502: the bridge uses no other port."
       },
       "ConstantsBody": {
         "properties": {

@@ -14,6 +14,10 @@ lands, not backfilled later.
 ## [Unreleased]
 
 ### Added
+- **Connections to the aGate card** (Logs → Health; owner 2026-12-06). Per running gateway: this bridge's Modbus
+  TCP (502) connections open now, how long the poller's session has been open, the most at once in the last hour
+  (sampled each poll) and the connections opened in the last hour by part (Poller, Start-up, Health check, Test,
+  Diagnose, Library reconnect). New `GET /api/gateways/{id}/connections`.
 - **Explorer: extension register names, scale and status from franklinwh-modbus 0.16.1.** The FranklinWH
   extension registers panel shows the library's `EXTENSION_REGISTRY` name, SF and status (measured,
   inferred, unknown) where it lists the register; descriptions stay the bridge's, values raw. Also in the

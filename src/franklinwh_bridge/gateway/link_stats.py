@@ -56,7 +56,7 @@ import re
 import socket
 import threading
 import time
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -226,6 +226,10 @@ class _Request:
         return result
 
 
+#: Request kinds that open a TCP connection to the aGate.
+OPENS_A_CONNECTION = frozenset({"connect", "probe"})
+
+
 class LinkCollector:
     """In-memory hourly buckets for one gateway. Thread-safe."""
 
@@ -241,6 +245,10 @@ class LinkCollector:
         self._next_token = 0
         self._consec_fail = 0
         self._last_good_ts: float | None = None
+        # The last hour, rolling, for the Connections card: connections this
+        # bridge opened (ts, part) and ESTABLISHED-socket samples (ts, n).
+        self._opened: deque[tuple[float, str]] = deque(maxlen=5000)
+        self._established: deque[tuple[float, int]] = deque(maxlen=2000)
 
     # -- hour handling (call with the lock held) --
 
@@ -301,6 +309,8 @@ class LinkCollector:
             with self._lock:
                 self._inflight.pop(token, None)
                 self._roll(self._clock())
+                if kind in OPENS_A_CONNECTION:
+                    self._opened.append((self._clock(), path))
                 b = self._req.setdefault((kind, path), _ReqBucket())
                 b.count += 1
                 b.add_latency(ms)
@@ -328,6 +338,7 @@ class LinkCollector:
     def note_rescan(self, duration_ms: float | None, ok: bool) -> None:
         with self._lock:
             self._roll(self._clock())
+            self._opened.append((self._clock(), "library_reconnect"))  # a rescan connects
             self._link.rescans += 1
             if not ok:
                 self._link.rescans_failed += 1
@@ -364,6 +375,18 @@ class LinkCollector:
             self._roll(self._clock())
             cur = self._link.max_established
             self._link.max_established = n if cur is None else max(cur, n)
+            self._established.append((self._clock(), n))
+
+    def last_hour(self, now: float | None = None) -> dict[str, Any]:
+        """Connections opened in the last 60 minutes, by part, and the most
+        ESTABLISHED sockets seen at once (None where not measured)."""
+        now = self._clock() if now is None else now
+        since = now - 3600
+        with self._lock:
+            parts = Counter(p for ts, p in self._opened if ts >= since)
+            seen = [n for ts, n in self._established if ts >= since]
+        return {"opened": sum(parts.values()), "by_part": dict(parts),
+                "most_at_once": max(seen) if seen else None}
 
     # -- draining --
 

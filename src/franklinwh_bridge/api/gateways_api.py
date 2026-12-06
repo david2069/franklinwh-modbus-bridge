@@ -24,6 +24,7 @@ from franklinwh_bridge.api.auth import get_current_user, require_capability, req
 from franklinwh_bridge.config import clock
 from franklinwh_bridge.config.environment import detect_environment
 from franklinwh_bridge.gateway import diagnostics as diagnostics_mod
+from franklinwh_bridge.gateway import link_stats
 from franklinwh_bridge.gateway.modbus_client import paused_row
 from franklinwh_bridge.gateway.net_probe import session_held, session_result, tcp_probe
 from franklinwh_bridge.gateway.phase_detect import detect_phases, phase_matches
@@ -1572,6 +1573,52 @@ class LinkStatsResponse(BaseModel):
     rows: list[LinkStatsRow]
     #: The hour still being collected (and any closed hour not yet written).
     open_hour: list[LinkStatsRow]
+
+
+class ConnectionsResponse(BaseModel):
+    """The Connections card (owner 2026-12-06): this bridge's Modbus TCP (:502)
+    connections to one aGate. Only :502: the bridge uses no other port."""
+
+    gateway_id: str
+    name: str
+    host: str
+    port: int
+    #: ESTABLISHED sockets from this bridge to host:port now; None where not
+    #: measurable (no /proc/net/tcp, e.g. macOS dev runs).
+    open_now: int | None
+    #: How long the poller's session has been open, seconds; None if none.
+    session_open_s: float | None
+    #: Connections opened in the last 60 minutes: total and by part.
+    opened_last_hour: int
+    by_part: dict[str, int]
+    #: Most ESTABLISHED sockets seen at once in the last hour (sampled each poll).
+    most_at_once: int | None
+
+
+@router.get("/gateways/{gw_id}/connections", response_model=ConnectionsResponse)
+async def get_connections(gw_id: str, request: Request) -> ConnectionsResponse:
+    """This bridge's Modbus TCP connections to a gateway's aGate: open now, the
+    session's age, the most at once and the connections opened in the last hour
+    by part (poller, start-up, health check, Test, Diagnose, library reconnect)."""
+    registry = getattr(request.app.state, "registry", None)
+    inst = registry.get(gw_id) if registry else None
+    if inst is None:
+        raise HTTPException(404, f"Gateway '{gw_id}' not found or not running")
+    host, port = inst.config.host, int(inst.config.port or 502)
+    open_now = None if inst.config.mock else await asyncio.to_thread(
+        link_stats.count_established, host, port)
+    state = inst.poller.state if inst.poller is not None else None
+    since = getattr(state, "connected_since", None) if state is not None else None
+    col = link_stats.find(gw_id)
+    hour = (col.last_hour() if col is not None
+            else {"opened": 0, "by_part": {}, "most_at_once": None})
+    return ConnectionsResponse(
+        gateway_id=gw_id, name=inst.config.name or gw_id, host=host, port=port,
+        open_now=open_now,
+        session_open_s=round(time.time() - since, 1) if since else None,
+        opened_last_hour=hour["opened"], by_part=hour["by_part"],
+        most_at_once=hour["most_at_once"],
+    )
 
 
 @router.get("/gateways/{gw_id}/link-stats", response_model=LinkStatsResponse)

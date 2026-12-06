@@ -118,6 +118,8 @@ STARTUP_METHODS = [
 @dataclass
 class PollerState:
     connected: bool = False
+    #: When the current session opened (epoch s); None while not connected.
+    connected_since: float | None = None
     last_poll_ts: float | None = None
     last_error: str | None = None
     consecutive_errors: int = 0
@@ -129,6 +131,16 @@ class PollerState:
     #: The 15500-15509 block, seen before, was absent from the latest good poll
     #: (DATA_MISSING_PARTIAL, #324).
     block_missing: bool = False
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        # Every place that sets ``connected`` keeps ``connected_since`` right.
+        if name == "connected":
+            was = self.__dict__.get("connected", False)
+            if value and not was:
+                object.__setattr__(self, "connected_since", time.time())
+            elif not value:
+                object.__setattr__(self, "connected_since", None)
+        object.__setattr__(self, name, value)
 
 
 class ModbusPoller:
