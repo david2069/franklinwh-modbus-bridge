@@ -13,6 +13,8 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+## [0.2.77] — 2026-12-07
+
 ### Added
 - **Connections to the aGate card** (Logs → Health; owner 2026-12-06). Per running gateway: this bridge's Modbus
   TCP (502) connections open now, how long the poller's session has been open, the most at once in the last hour
