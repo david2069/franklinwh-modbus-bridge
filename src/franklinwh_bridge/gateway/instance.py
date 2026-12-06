@@ -44,6 +44,11 @@ logger = logging.getLogger(__name__)
 STALE_POLLS = 3
 STALE_MIN_S = 30.0
 
+# A failed first connect is retried after 5 s, doubling to at most 60 s, as the
+# poller's reconnects back off (#448, #565).
+FIRST_CONNECT_RETRY_S = 5.0
+FIRST_CONNECT_RETRY_MAX_S = 60.0
+
 
 def disable_connect_writes(controller: Any) -> None:
     """Stop the library writing to the aGate when it connects (#239).
@@ -458,19 +463,42 @@ class GatewayInstance:
             self.gateway_id, self.config.name, extra={"gateway_id": self.gateway_id},
         )
 
+    async def _first_connect(self) -> bool:
+        """Connect, retrying with a growing back-off until it works (#448, #565 X1).
+
+        A first connect that failed (the aGate busy with another client, or off)
+        used to end the start-up: the gateway stayed down until restarted. False
+        only for a gateway whose serial was refused; Stop cancels the wait.
+        """
+        delay, attempts = FIRST_CONNECT_RETRY_S, 0
+        while True:
+            try:
+                connected = await asyncio.to_thread(
+                    self._tracked, self.controller.connect, "connect", "startup",
+                )
+                error = None
+            except Exception as exc:
+                connected, error = False, str(exc) or type(exc).__name__
+            if connected:
+                if attempts:
+                    self.status.last_error = None  # the retries' error is over
+                return True
+            if self.status.serial_refused:
+                return False
+            attempts += 1
+            self.status.health = "unreachable"
+            self.status.last_error = error or "Connection failed"
+            (logger.warning if attempts == 1 else logger.info)(
+                "Gateway %s: connection failed to %s:%d (attempt %d); retrying in %.0fs",
+                self.gateway_id, self.config.host, self.config.port, attempts, delay,
+            )
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, FIRST_CONNECT_RETRY_MAX_S)
+
     async def _init_and_poll(self) -> None:
         """Connect, discover device info, release stale commands, start polling."""
         try:
-            connected = await asyncio.to_thread(
-                self._tracked, self.controller.connect, "connect", "startup",
-            )
-            if not connected:
-                self.status.health = "unreachable"
-                self.status.last_error = "Connection failed"
-                logger.warning(
-                    "Gateway %s: connection failed to %s:%d",
-                    self.gateway_id, self.config.host, self.config.port,
-                )
+            if not await self._first_connect():
                 return
 
             self.status.connected = True

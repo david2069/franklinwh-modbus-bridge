@@ -293,7 +293,12 @@ class ModbusPoller:
                 return False
 
     def _count_failed_attempt(self) -> None:
-        """A reconnect that failed is a poll that read nothing (#434)."""
+        """A reconnect that failed is a poll that read nothing (#434).
+
+        It counts towards the back-off too: a failed connect left
+        ``consecutive_errors`` as it was, so an outage was retried every 5-10 s
+        instead of backing off to 60 s (#565 MB3)."""
+        self._state.consecutive_errors += 1
         self._state.errors_total += 1
         if self._stats:
             self._stats.record_poll("error")
@@ -938,7 +943,9 @@ class ModbusPoller:
                     points[vreg_key] = int(val)
 
     def _backoff_delay(self) -> float:
-        return min(5.0 * (2**self._state.consecutive_errors), 60.0)
+        # Called after the failure is counted: 1 error -> 5 s (a failed first
+        # connect), 2 -> 10 s (a lost session, then its failed reconnect), ... 60 s.
+        return min(5.0 * (2 ** max(self._state.consecutive_errors - 1, 0)), 60.0)
 
     @property
     def worker_name(self) -> str:
