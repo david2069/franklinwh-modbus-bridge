@@ -448,7 +448,9 @@ function connectionsCard() {
       if (this.busy || (!force && Date.now() - this._at < 5000)) return;
       this.busy = true;
       try {
-        const gws = (Alpine.store('app').gatewayList || []).filter(g => !g.mock);
+        // Running real gateways only (as Settings' gwRunning): the API 404s the rest.
+        const gws = (Alpine.store('app').gatewayList || []).filter(g => !g.mock
+          && !['stopped', 'paused', 'disabled', 'unconfigured'].includes(g.health));
         const got = await Promise.all(gws.map(g =>
           fetchJSON(`api/gateways/${encodeURIComponent(g.id)}/connections`).catch(() => null)));
         this.rows = got.filter(r => r && r.gateway_id);
