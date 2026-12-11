@@ -42,14 +42,15 @@ jobs:
         if: matrix.mqtt
         run: pip install -c constraints.txt paho-mqtt
 
-      # INSTALL.md §2 as written: .env from the example with TZ set and
-      # ADMIN_PASSWORD empty, so the first admin's password is generated.
-      - name: docker compose up -d --build
+      # INSTALL.md §2 with .env from the example (TZ set, ADMIN_PASSWORD empty,
+      # so the first admin's password is generated), but built from this
+      # checkout: the published image is tested by the `published` job.
+      - name: docker compose up -d --build (from source)
         if: matrix.mqtt
         run: |
           cp .env.example .env
           sed -i 's/^TZ=$/TZ=Etc\/UTC/' .env
-          docker compose up -d --build
+          docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
           docker compose logs -f app > app.log 2>&1 &
 
       # The same image with no broker anywhere.
@@ -76,6 +77,60 @@ jobs:
         if: always()
         with:
           name: install-smoke-docker-${{ matrix.mqtt && 'mqtt' || 'nomqtt' }}
+          path: |
+            app.log
+            smoke-out/
+
+  # INSTALL.md §2 exactly as a user runs it: pull the image docker-compose.yml
+  # names (published before the release PR merges, #573) and start it. Only on a
+  # release tag or by hand, because between releases main names the last
+  # release's image.
+  published:
+    name: docker-published
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Version under test
+        run: echo "VERSION=$(python -c 'import tomllib;print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')" >> "$GITHUB_ENV"
+
+      - name: Install the checker's MQTT client (paho)
+        run: pip install -c constraints.txt paho-mqtt
+
+      - name: docker compose pull && up -d
+        run: |
+          cp .env.example .env
+          sed -i 's/^TZ=$/TZ=Etc\/UTC/' .env
+          docker compose pull app
+          docker compose up -d
+          docker compose logs -f app > app.log 2>&1 &
+
+      - name: The running container is the published release
+        run: |
+          image=$(docker inspect --format '{{.Config.Image}}' fwhbridge-app)
+          test "$image" = "ghcr.io/david2069/franklinwh-modbus-bridge:$VERSION" || { echo "running $image"; exit 1; }
+
+      - name: Smoke check
+        run: |
+          python tools/install_smoke.py --base http://127.0.0.1:8100 --version "$VERSION" \
+            --env docker --password-from-log app.log --log app.log --out smoke-out \
+            --mqtt 127.0.0.1:1886
+
+      - name: Mask the generated password in the log
+        if: always()
+        run: |
+          test -f app.log && sed -i -E 's/(GENERATED password: )[^ ]+/\1<masked>/' app.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: install-smoke-docker-published
           path: |
             app.log
             smoke-out/

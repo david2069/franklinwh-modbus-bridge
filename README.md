@@ -146,7 +146,8 @@ pip install -e /path/to/franklinwh-modbus
 
 ```bash
 cp .env.example .env    # set TZ, ADMIN_PASSWORD, MQTT_HOST=mosquitto
-docker compose up -d --build
+docker compose pull     # the release's prebuilt image; nothing is compiled
+docker compose up -d
 ```
 
 Then open <http://localhost:8100>. See

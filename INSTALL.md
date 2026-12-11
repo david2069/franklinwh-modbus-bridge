@@ -63,9 +63,9 @@ Click the button above, or add the repository by hand:
    HA 2026.10).
 2. Open **⋮ → Repositories**, press **+ Add**, paste
    `https://github.com/david2069/franklinwh-modbus-bridge` and press **Add**.
-3. Find **FranklinWH Modbus Bridge** in the store and click **Install**. The
-   first install builds the image on your HA host and compiles a few Python
-   wheels, so it takes several minutes (longer on a Raspberry Pi).
+3. Find **FranklinWH Modbus Bridge** in the store and click **Install**. Home
+   Assistant downloads a prebuilt image (aarch64 or amd64) from GitHub's
+   container registry; nothing is compiled on your HA host.
 4. On the **Configuration** tab set:
 
    | Option | Meaning |
@@ -111,8 +111,14 @@ second house.
 git clone https://github.com/david2069/franklinwh-modbus-bridge.git
 cd franklinwh-modbus-bridge
 cp .env.example .env        # set TZ, ADMIN_PASSWORD, MQTT_HOST, MODBUS_HOST
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+`docker compose pull` downloads the release's prebuilt image
+(`ghcr.io/david2069/franklinwh-modbus-bridge:<version>`, amd64 and arm64); nothing
+is compiled. To build from the source instead (a branch, or an unreleased change):
+`docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
 
 Compose won't start until `TZ` is set in `.env`. Open <http://localhost:8100>
 and sign in. The first admin comes from `ADMIN_USERNAME` / `ADMIN_PASSWORD`;
@@ -184,10 +190,12 @@ Automations can reference the identity of whichever gateway they target:
 **Add-on:** when a new version is released, Home Assistant shows an update for
 FranklinWH Modbus Bridge — click **Update**. Database migrations run
 automatically at startup. (Maintainers: Home Assistant only offers the update
-when `version` in `addon/config.yaml` is bumped — the add-on rebuilds from the
-bridge source at `BRIDGE_REF` in `addon/Dockerfile`.)
+when `version` in `addon/config.yaml` is bumped; it then pulls that version's
+prebuilt image, `ghcr.io/david2069/{arch}-franklinwh-modbus-bridge:<version>`.)
 
-**Docker:** `git pull && docker compose up -d --build`.
+**Docker:** `git pull && docker compose pull && docker compose up -d`. The
+release's `docker-compose.yml` names its own image version, so the pull fetches
+exactly that release.
 
 **Python:** `git pull && pip install -e ".[dev]"`, then restart `bridge run`.
 

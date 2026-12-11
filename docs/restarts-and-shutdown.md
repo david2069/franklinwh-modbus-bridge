@@ -37,10 +37,11 @@ None of these carries a reason today. See *Audit trail* below.
 
 `docker-compose.yml` runs the code baked into the image: no `./src` mount and
 no `--reload` (since 2026-10-12). Only a deliberate rebuild and restart changes
-the running code:
+the running code. `docker-compose.yml` pulls the release image (#573); to run
+this checkout's code, add the build overlay:
 
 ```bash
-docker compose up -d --build     # one restart; then check the logs
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build   # one restart; then check the logs
 docker logs --since 2m fwhbridge-app | grep -E "Connected to aGate|failed to start"
 ```
 
