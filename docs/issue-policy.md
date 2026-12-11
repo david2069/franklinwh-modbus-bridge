@@ -18,11 +18,27 @@ own copy of the policy.
 | `docs/install-lifecycle.md` | what install, update and uninstall must do to HA and MQTT |
 | `docs/TEST_POLICY.md` (shared; gates G0–G3, §2) | what a change must pass before it ships |
 
+## 0. Judgement: defaults, not walls
+
+This policy sets **defaults**. Use judgement. Departing from a default is fine when there's a
+reason; write the reason in one line in the issue or PR, so the next person can see why. The owner
+can override anything. Agents don't argue a rule against the owner's clear request.
+
+A few things stay **firm**, because loosening them has cost us before:
+- **Security** goes through a private advisory, never a public issue first (§6).
+- **Identity changes** (device identifiers, unique_ids, device names, topics, slugs) ship alone, with
+  a migration (docs/install-lifecycle.md).
+- **`Refs #N`, not `Fixes #N`/`Closes #N`**, so GitHub doesn't close issues before they're verified
+  (§5).
+- **No leftovers:** nothing we publish or store is left behind as "harmless".
+- **Every defect gets an issue,** even when it's fixed straight away.
+
 ## 1. The rules carried over from the Change Management Policy
 
-- **Queue first.** A reported defect or request is queued, never acted on the moment it's
-  reported, unless it is **S1**. Asked to fix a non-S1 "now", the agent says it is queued and asks
-  whether it is an S1.
+- **Queue first, by default.** A reported defect or request is queued rather than acted on the
+  moment it's reported, unless it is **S1**. If the owner asks for something now, that request
+  overrides the queue. The agent can point out the cost (e.g. "this jumps the planned batch") but then
+  does it.
 - **Group, plan, execute, verify.** Queued items are grouped by area. A batch gets a written plan
   before any code changes, and one test and verification run at the end.
 - **One version bump per batch, not per fix.**
@@ -40,11 +56,12 @@ The Change Management Policy's definitions (§1.2), with hardware safety added t
 | `sev:S3-medium` | S3 Medium | Cosmetic, UX improvement, non-functional | Queue → group by area |
 | `sev:S4-low` | S4 Low | Nice to have, future feature, clean-up | Queue → backlog review |
 
-Points the bridges have to settle explicitly:
-- **Broken with no workaround** is S2 at least. It is **S1** when it involves wrong battery control,
-  a write to the device, security or data, or when nobody can use the feature at all.
-- **A regression** (the previous release didn't have it) is raised one level, so a regressed S2 is
-  an S1.
+Guides for setting severity. These are guides, not formulas; whoever triages decides and says why:
+- **Broken with no workaround** usually rates S2 or higher. Consider **S1** when it involves wrong
+  battery control, a write to the device, security or data, or when nobody can use the feature at
+  all. A minor battery-control oddity (e.g. a slider's range) needn't be S1.
+- **A regression** (the previous release didn't have it) usually deserves one level more, because
+  users notice what got worse.
 - **Features get a severity too** (S3 for UX improvements, S4 for future features), as in the
   source policy.
 - When unsure between two levels, take the **higher** one and say why in the issue.
@@ -62,7 +79,8 @@ Every issue gets these labels **when it's filed**, by whoever files it: owner, c
 | State | `untriaged`, `needs-info`, `blocked`, `fixed`, `wontfix`, `duplicate`, `regression` | §5 |
 
 **Area labels** name the test policy's release areas (TEST_POLICY §1), so "one area per release" can
-be read off the labels:
+be read off the labels. **New areas can be added as needed** (e.g. energy and billing), with no change
+to this policy; add the label and use it consistently in both repos.
 
 `area:store-migrations` · `area:poller` · `area:mqtt-ha-identity` · `area:mqtt-ha-lifecycle` ·
 `area:wizard-ui` · `area:http-api` · `area:modbus-client` · `area:scheduler-dispatch` ·
@@ -84,11 +102,17 @@ The *response* column in §2 decides when an issue is worked on. A **milestone**
 | S3 | a batch for its area, when one is planned |
 | S4 | none; it stays queued until the backlog review (§7) picks it up |
 
-- **One batch = one area = one release = one milestone** (`0.2.8`, `0.3.0`, …). The batch rule in §1
-  and the test policy's one-area-per-release rule are the same thing.
-- The order of batches follows `docs/install-lifecycle.md` §8.
+- **By default, one batch = one area = one release = one milestone** (`0.2.8`, `0.3.0`, …). Small,
+  low-risk items from another area (a typo, a label, a doc fix) may ride along if the release PR names
+  them. Identity changes always ship alone.
+- **Order:** each repo orders its batches in its own release plan. Here that's
+  `docs/install-lifecycle.md` §8; the Direct Connect bridge orders by severity. S1 goes first in both.
+  The order is a default: the owner can pull a batch forward at any time.
 - **A batch has one fix PR or several, and one release PR** (version bump plus CHANGELOG only).
-- **No release on the same day as the previous one,** except an S1 hotfix (test policy).
+- **Avoid same-day releases,** except for an S1 hotfix. A second release on the same day is allowed
+  with a stated reason.
+- **Milestones are targets, not promises.** Moving an issue to another milestone is normal; say why
+  in one line.
 
 ### Queue files and issues
 - **franklinwh-modbus-bridge:** GitHub issues are the queue. Every defect gets an issue when it's
@@ -115,11 +139,15 @@ new (untriaged) → triaged → planned → in progress → fixed → verified �
 | **verified** | a comment with the evidence (below) | whoever ran the check |
 | **closed** | closed | the agent after verification, or the owner if they did the check |
 
-**Verified** means both of these:
-1. **Before release:** G1 on the **proven branch build** (TEST_POLICY §3), with the result in the
-   release PR. G2 on real hardware too, where the issue needs it.
-2. **After release:** the **published** add-on or image is installed or updated on the test VM and
-   the issue's own check repeated. The comment names the version.
+**Verified** scales with the risk:
+- **S1, S2, and anything touching HA/MQTT lifecycle, identity, packaging or battery control:** both
+  checks.
+  1. **Before release:** G1 on the **proven branch build** (TEST_POLICY §3), with the result in the
+     release PR. G2 on real hardware too, where the issue needs it.
+  2. **After release:** the **published** add-on or image is installed or updated on the test VM and
+     the issue's own check repeated. The comment names the version.
+- **S3 and S4** (cosmetic, docs, small UX): the check on the branch build is enough. The issue can
+  close once the release is published.
 
 Rules:
 - **PRs use `Refs #N`.** `Fixes #N` and `Closes #N` make GitHub close the issue at merge, before
