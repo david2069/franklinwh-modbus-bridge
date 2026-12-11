@@ -53,7 +53,9 @@ pip install -e ~/dev/franklinwh-modbus
 
 `docker-compose.yml` runs the code baked into the image: no `./src` mount, no
 `--reload`. Editing `src/` does **not** touch the running bridge; a change goes
-live only by `docker compose up -d --build` (one deliberate restart). A restart
+live only by a deliberate restart: `docker compose pull && docker compose up -d`
+for a release image, or `docker compose -f docker-compose.yml -f
+docker-compose.build.yml up -d --build` for this checkout. A restart
 releases any active battery command and re-fires schedules whose window is
 open, so before deploying: check no command or schedule is active, keep
 17:30–20:00 clear, and check the logs for `Connected to aGate` afterwards.
