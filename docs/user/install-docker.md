@@ -127,7 +127,7 @@ Tested with Podman 6 (`podman machine` on macOS, arm64) and `podman-compose` as 
 
 - `podman compose` needs a provider: `docker-compose` or `podman-compose` on the `PATH`.
 - Use the commands above with `podman` in place of `docker`, including for [admin recovery](../admin-recovery.md).
-- Podman builds OCI images, which drop the image's `HEALTHCHECK`, so `ps` shows no health for the bridge.
+- Built from source (`docker-compose.build.yml`), Podman makes OCI images, which drop the image's `HEALTHCHECK`, so `ps` shows no health for the bridge. Not yet checked with the prebuilt image.
 - The wizard may propose Podman's own network (`10.89.0.0/24`) as your LAN (#183). Use **Enter address**, or set `LAN_SUBNET`.
 - Run the image through the compose file, so the `/data` volume and settings are in place.
 

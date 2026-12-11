@@ -16,7 +16,7 @@ The bridge depends on `franklinwh-modbus`. It is sourced one of two ways:
 
 **Rule: always pin an immutable ref — never an unpinned branch.** A branch
 (`develop`) is non-reproducible and, because Docker caches the `RUN pip install`
-layer by instruction text, a plain `docker compose build` would silently reuse a
+layer by instruction text, a plain source build would silently reuse a
 stale library and never re-clone.
 
 ### Current state (2026-06)
@@ -38,10 +38,12 @@ RUN pip install --no-cache-dir pyserial \
 
 - **Reproducible** — the same `FWM_REF` always installs the same code.
 - **Cache-busting** — `FWM_REF` is part of the `RUN` command, so bumping it
-  invalidates the layer; an upgrade is picked up by a plain
-  `docker compose build` **without** `--no-cache`.
+  invalidates the layer; an upgrade is picked up by a plain source build
+  (`docker compose -f docker-compose.yml -f docker-compose.build.yml build`) **without** `--no-cache`.
+  `docker-compose.yml` alone has nothing to build: it pulls the release image (#573).
 - **Upgrade** — edit `FWM_REF` in the `Dockerfile` (tracked, one line), or for a
-  one-off: `docker compose build --build-arg FWM_REF=<tag-or-sha> app`.
+  one-off: `docker compose -f docker-compose.yml -f docker-compose.build.yml build --build-arg FWM_REF=<tag-or-sha> app`.
+  Keep `addon/Dockerfile`'s `FWM_REF` the same (`tests/unit/test_standalone_image.py`).
 - **Prefer a release tag** (`v0.9.3`) over a raw SHA once a release is cut —
   self-documenting and tied to a published artifact.
 

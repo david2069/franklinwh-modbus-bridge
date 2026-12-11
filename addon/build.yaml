@@ -1,7 +1,9 @@
 ---
-# The Supervisor builds the add-on with addon/ as the Docker build context, so
-# the Dockerfile cannot COPY src/ from the repo root. It installs the bridge
-# from GitHub instead (see BRIDGE_REF in the Dockerfile).
+# Base image per arch for the add-on image. Users don't build it: config.yaml's
+# `image:` makes the Supervisor pull the image publish-image.yml built from this
+# (#300). The build context is addon/, as for a Supervisor build, so the
+# Dockerfile cannot COPY src/ from the repo root; it installs the bridge from
+# GitHub instead (BRIDGE_REF, or the release commit when the workflow builds it).
 build_from:
   aarch64: ghcr.io/home-assistant/aarch64-base-python:3.12-alpine3.19
   amd64: ghcr.io/home-assistant/amd64-base-python:3.12-alpine3.19
