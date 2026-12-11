@@ -1,11 +1,11 @@
 """The prebuilt add-on image workflow builds what the add-on describes (#300).
 
-``.github/workflows/publish-image.yml`` builds ``addon/`` for each arch and pushes
-``ghcr.io/david2069/{arch}-franklinwh-modbus-bridge:<version>`` on ``v*`` tags, the
-same way franklinwh-direct-connect-bridge publishes its image. Once
-``addon/config.yaml`` names that image, the Supervisor pulls ``{image}:{version}``
-instead of building, so a workflow that skips an arch or pushes another name is an
-update that fails for every user on it.
+``.github/workflows/publish-image.yml`` (job ``addon``) builds ``addon/`` for each arch
+and pushes ``ghcr.io/david2069/{arch}-franklinwh-modbus-bridge:<version>``, run by hand
+on the release branch before the release PR merges, the same way
+franklinwh-direct-connect-bridge publishes its image. ``addon/config.yaml`` names that
+image, so the Supervisor pulls ``{image}:{version}`` instead of building: a workflow
+that skips an arch or pushes another name is an update that fails for every user on it.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ def _triggers() -> dict:
 
 
 def _build_job() -> dict:
-    return _workflow()["jobs"]["build"]
+    return _workflow()["jobs"]["addon"]
 
 
 def _step(uses_prefix: str) -> dict:
@@ -44,11 +44,15 @@ def test_workflow_exists():
     assert WORKFLOW.is_file()
 
 
-def test_runs_on_version_tags_and_by_hand():
+def test_runs_only_by_hand_before_the_tag():
+    """Published from the release branch before merge, so the HAOS run tests the image
+    users get, and main never names a version whose image doesn't exist yet. A tag push
+    would only try to publish it again (and fail: versions are never overwritten)."""
     on = _triggers()
-    assert on["push"]["tags"] == ["v*"]
-    assert "branches" not in on["push"], "an image is published from a tag, never a branch"
-    assert "workflow_dispatch" in on
+    assert set(on) == {"workflow_dispatch"}
+    inputs = on["workflow_dispatch"]["inputs"]
+    assert inputs["ref"]["required"] is True
+    assert inputs["push"]["default"] is False
 
 
 def test_builds_every_addon_arch_and_each_has_a_base():
@@ -64,6 +68,8 @@ def test_builds_from_the_addon_directory():
     assert build["context"] == "addon"
     assert build["file"] == "addon/Dockerfile"
     assert "BUILD_FROM=" in build["build-args"]
+    # The release tag doesn't exist yet: install the bridge at the commit being built.
+    assert "BRIDGE_REF=${{ steps.meta.outputs.sha }}" in build["build-args"]
 
 
 def test_pushes_the_image_name_tagged_with_the_addon_version():
@@ -85,8 +91,6 @@ def test_a_published_tag_is_never_overwritten():
     assert "docker manifest inspect" in text and "already exists" in text
 
 
-def test_addon_names_no_image_but_the_published_one():
-    """``image:`` is added in a release after the first image is public (until then the
-    Supervisor would pull a tag that doesn't exist). When it is, it must be this name."""
+def test_addon_pulls_the_published_image():
     config = yaml.safe_load((ADDON / "config.yaml").read_text())
-    assert "image" not in config or config["image"] == IMAGE
+    assert config["image"] == IMAGE

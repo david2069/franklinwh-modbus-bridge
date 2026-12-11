@@ -37,7 +37,7 @@ Home Assistant 2026.10 and later:
 
 ## 2. Install and start
 
-1. In the App store, open **FranklinWH Modbus Bridge** → **Install**. The first install builds the image on your HA host, which takes a few minutes, longer on a Raspberry Pi.
+1. In the App store, open **FranklinWH Modbus Bridge** → **Install**. Home Assistant downloads a prebuilt image for your hardware (aarch64 or amd64); nothing is compiled on your HA host.
 2. **Configuration** tab (all optional):
 
     | Option | Meaning |

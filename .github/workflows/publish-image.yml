@@ -1,27 +1,29 @@
-name: Publish add-on image
-# Builds the Home Assistant add-on image for each arch in addon/config.yaml and pushes it to
-# GHCR as ghcr.io/david2069/{arch}-franklinwh-modbus-bridge:<addon/config.yaml version> (#300).
-# Same steps and naming as franklinwh-direct-connect-bridge's publish-image.yml, adapted to
-# this repo's layout: the add-on lives in addon/, which is the build context, as it is for
-# the Supervisor.
+name: Publish images
+# Builds and pushes the release's prebuilt images to GHCR, so nothing is compiled on a
+# user's machine (#300, #573). Same pattern as franklinwh-direct-connect-bridge:
 #
-# addon/Dockerfile pip-installs the bridge from GitHub at BRIDGE_REF (= v<version>), so the
-# release tag must exist before the image can be built. Pushing a v* tag builds and pushes;
-# workflow_dispatch builds a given ref (build-only by default) or re-runs a failed publish.
-# A tag that exists is never overwritten, so the image tested on the HAOS VM is the image
-# users get.
+# - addon: the Home Assistant add-on image for each arch in addon/config.yaml, as
+#   ghcr.io/david2069/{arch}-franklinwh-modbus-bridge:<version>. addon/config.yaml names
+#   it in `image:`, so the Supervisor pulls it instead of building.
+# - standalone: the root Dockerfile (python:3.12-slim) as ONE multi-arch image
+#   (linux/amd64 + linux/arm64), ghcr.io/david2069/franklinwh-modbus-bridge:<version>.
+#   docker-compose.yml names it, pinned to the version. No `latest` tag: a pull must
+#   never update a bridge that controls a battery by surprise.
 #
-# addon/config.yaml has no `image:` yet, so the Supervisor still builds locally and nothing
-# pulls these images. That line comes in a later release, once the first image is published
-# and its GHCR package is public.
+# Run by hand on the release branch BEFORE the release PR merges (docs/build-and-
+# dependency-policy.md §6b): once main's addon/config.yaml names a version, every add-on
+# install and update pulls that tag, so it must already exist; and the HAOS VM run (G1)
+# then tests the exact image users get. A version that exists is never overwritten.
+#
+# The tag doesn't exist yet when this runs, so the add-on image installs the bridge at the
+# checked-out commit's SHA rather than at addon/Dockerfile's BRIDGE_REF. The check below
+# still requires BRIDGE_REF == v<version>, so the Supervisor's own build (dev branches)
+# and the image agree.
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       ref:
-        description: "Tag, branch or commit to build (e.g. v0.2.41)"
+        description: "Branch, tag or commit to build (e.g. release/0.2.78)"
         required: true
       push:
         description: "Push to GHCR (false = build only)"
@@ -33,7 +35,7 @@ permissions:
   packages: write
 
 jobs:
-  build:
+  addon:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: true
@@ -43,13 +45,10 @@ jobs:
             platform: linux/arm64
           - arch: amd64
             platform: linux/amd64
-    env:
-      # A tag push always publishes; a manual run publishes only when asked to.
-      PUSH: ${{ github.event_name == 'push' || inputs.push }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.ref }}
 
       - name: Read version, image and base
         id: meta
@@ -60,14 +59,12 @@ jobs:
           image="ghcr.io/david2069/${{ matrix.arch }}-franklinwh-modbus-bridge"
           test -n "$version" && test -n "$base" || { echo "version or base missing"; exit 1; }
           grep -q "^  - ${{ matrix.arch }}$" addon/config.yaml || { echo "${{ matrix.arch }} not in addon/config.yaml arch"; exit 1; }
-          # The image is named for the version but installs the code at BRIDGE_REF (#253).
+          # addon/Dockerfile must name the release it is for (#253).
           test "$bridge_ref" = "v$version" || { echo "BRIDGE_REF $bridge_ref != v$version"; exit 1; }
-          if [ "${{ github.event_name }}" = "push" ]; then
-            test "${{ github.ref_name }}" = "v$version" || { echo "tag ${{ github.ref_name }} != v$version"; exit 1; }
-          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/login-action@v3
         with:
@@ -76,7 +73,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Refuse to overwrite a published version
-        if: ${{ env.PUSH == 'true' }}
+        if: ${{ inputs.push }}
         run: |
           if docker manifest inspect "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}" >/dev/null 2>&1; then
             echo "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }} already exists; bump the version instead"
@@ -91,9 +88,10 @@ jobs:
           context: addon
           file: addon/Dockerfile
           platforms: ${{ matrix.platform }}
-          push: ${{ env.PUSH == 'true' }}
+          push: ${{ inputs.push }}
           build-args: |
             BUILD_FROM=${{ steps.meta.outputs.base }}
+            BRIDGE_REF=${{ steps.meta.outputs.sha }}
           tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
           labels: |
             io.hass.name=FranklinWH Modbus Bridge
@@ -102,4 +100,59 @@ jobs:
             io.hass.type=addon
             io.hass.version=${{ steps.meta.outputs.version }}
             org.opencontainers.image.source=https://github.com/david2069/franklinwh-modbus-bridge
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.sha }}
+            org.opencontainers.image.licenses=MIT
+
+  standalone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Read version and image
+        id: meta
+        run: |
+          version=$(python3 -c 'import tomllib;print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+          addon=$(sed -n 's/^version: "\(.*\)"/\1/p' addon/config.yaml)
+          image="ghcr.io/david2069/franklinwh-modbus-bridge"
+          test -n "$version" || { echo "version missing"; exit 1; }
+          test "$version" = "$addon" || { echo "pyproject $version != addon/config.yaml $addon"; exit 1; }
+          # docker-compose.yml must pull the image this run publishes.
+          grep -q "image: $image:$version\$" docker-compose.yml || { echo "docker-compose.yml does not name $image:$version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Refuse to overwrite a published version
+        if: ${{ inputs.push }}
+        run: |
+          if docker manifest inspect "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}" >/dev/null 2>&1; then
+            echo "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }} already exists; bump the version instead"
+            exit 1
+          fi
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ inputs.push }}
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+          labels: |
+            org.opencontainers.image.title=FranklinWH Modbus Bridge
+            org.opencontainers.image.description=Poll a FranklinWH aGate over Modbus TCP and publish Home Assistant entities via MQTT Discovery
+            org.opencontainers.image.source=https://github.com/david2069/franklinwh-modbus-bridge
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.sha }}
             org.opencontainers.image.licenses=MIT

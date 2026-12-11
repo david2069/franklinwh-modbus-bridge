@@ -19,6 +19,17 @@ lands, not backfilled later.
   creates the tag's GitHub Release with its CHANGELOG section as notes and the sdist and wheel
   attached (`tools/release_notes.py`; the last Release page was v0.2.14), then installs the
   published package from PyPI into a clean venv and smoke-checks it.
+- **Prebuilt images: nothing is compiled on your machine any more** (#300, #573; owner 2026-12-11). The
+  Home Assistant add-on now pulls `ghcr.io/david2069/{arch}-franklinwh-modbus-bridge:<version>` (`image:` in
+  `addon/config.yaml`) instead of building on the HA host. Standalone Docker gets a published image too,
+  `ghcr.io/david2069/franklinwh-modbus-bridge:<version>` (one image for amd64 and arm64), which
+  `docker-compose.yml` names pinned to the release: install and update are `docker compose pull` and
+  `docker compose up -d`. There is no `latest` tag, so a pull never updates a battery-controlling bridge by
+  surprise. Building from source stays available through `docker-compose.build.yml`. Both images are
+  published by hand from the release branch before the release PR merges, as the Direct Connect bridge does,
+  and a published version is never overwritten.
+- Root `Dockerfile` installs franklinwh-modbus v0.17.0 (was v0.16.0), the same as the add-on and
+  `pyproject.toml`.
 
 ### Fixed
 - **Warnings from the phone-notification library are logged properly** (#575). Lines like

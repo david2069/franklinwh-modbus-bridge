@@ -5,8 +5,8 @@ For running the bridge without Home Assistant's Supervisor: a NAS, a small serve
 ## Before you start
 
 - **Docker with Compose v2** (`docker compose version` works). For Podman, see [Podman](#podman) below.
-- **Git**, to fetch the source. The image is built on your machine; there is no published image.
-- About **3 GB** of disk for the first start (see [What it starts](#what-it-starts)), and a few minutes for the first build. Builds on amd64 and arm64 (e.g. Raspberry Pi 4/5, Apple silicon).
+- **Git**, to fetch the compose file and settings. The bridge itself is a **prebuilt image**, `ghcr.io/david2069/franklinwh-modbus-bridge:<version>`, for amd64 and arm64 (e.g. Raspberry Pi 4/5, Apple silicon); nothing is compiled on your machine.
+- About **3 GB** of disk for the first start (see [What it starts](#what-it-starts)).
 - Free host ports **8100** (web UI) and **1886** (the bundled MQTT broker).
 - Your aGate's **IP address**, with **Modbus TCP enabled**, and **no other Modbus client** polling it. Or none: you can try a demo gateway first.
 
@@ -41,11 +41,19 @@ And these whenever they apply:
     *"Set by MQTT_HOST in the bridge's environment; change it there and restart"*.
     Change `.env` and run `docker compose up -d`.
 
-## 2. Build and start
+## 2. Pull and start
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+`docker-compose.yml` names the release's image by its version, so you get exactly that release.
+
+!!! info "Building from source"
+    To run a branch or an unreleased change, build it from the checkout instead:
+    `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
+    A later `docker compose pull` and `docker compose up -d` go back to the published image.
 
 ## 3. Sign in
 
@@ -88,12 +96,15 @@ To point your own HA at the bundled broker, add the MQTT integration with host `
 
 ```bash
 git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+`git pull` brings the new release's `docker-compose.yml`, which names the new image version.
 
 Data lives in the `app-data` volume and survives updates. Migrations are forward-only, so take a backup first (**Settings → Data & Backup → Create Backup**).
 
-!!! info "A rebuild restarts the bridge"
+!!! info "An update restarts the bridge"
     It releases any active battery command and re-runs a schedule whose window is
     open. Deploy when nothing is running.
 
@@ -107,7 +118,7 @@ Data lives in the `app-data` volume and survives updates. Migrations are forward
     ```
 
     Without `-v` the volumes (database, broker data) stay, ready for a later `up`.
-3. Remove the images if you want the disk back: `docker image ls` shows `franklinwh-modbus-bridge-app` (or `_app`), `eclipse-mosquitto` and `home-assistant`.
+3. Remove the images if you want the disk back: `docker image ls` shows `ghcr.io/david2069/franklinwh-modbus-bridge` (or `franklinwh-modbus-bridge-app` from an older source build), `eclipse-mosquitto` and `home-assistant`.
 4. Delete the `franklinwh-modbus-bridge` folder.
 
 ## Podman
