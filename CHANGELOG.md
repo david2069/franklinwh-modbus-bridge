@@ -19,6 +19,11 @@ lands, not backfilled later.
   creates the tag's GitHub Release with its CHANGELOG section as notes and the sdist and wheel
   attached (`tools/release_notes.py`; the last Release page was v0.2.14), then installs the
   published package from PyPI into a clean venv and smoke-checks it.
+- **One Installing page** (docs/user/installing.md), as the Direct Connect bridge has: a section per
+  install (Home Assistant add-on, Docker, Python), each opening with what you get, where it comes from
+  and how to install it. The Python section now covers installing from PyPI
+  (`pip install franklinwh-modbus-bridge`). The three old install pages point to it, so their links
+  keep working.
 - **Prebuilt images: nothing is compiled on your machine any more** (#300, #573; owner 2026-12-11). The
   Home Assistant add-on now pulls `ghcr.io/david2069/{arch}-franklinwh-modbus-bridge:<version>` (`image:` in
   `addon/config.yaml`) instead of building on the HA host. Standalone Docker gets a published image too,

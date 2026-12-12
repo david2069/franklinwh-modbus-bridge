@@ -151,7 +151,7 @@ docker compose up -d
 ```
 
 Then open <http://localhost:8100>. See
-[docs/user/install-docker.md](docs/user/install-docker.md).
+[Installing → Docker](docs/user/installing.md#docker).
 
 ### Home Assistant Add-on
 
