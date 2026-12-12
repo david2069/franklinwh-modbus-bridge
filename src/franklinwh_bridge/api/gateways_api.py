@@ -28,7 +28,7 @@ from franklinwh_bridge.gateway import link_stats
 from franklinwh_bridge.gateway.modbus_client import paused_row
 from franklinwh_bridge.gateway.net_probe import session_held, session_result, tcp_probe
 from franklinwh_bridge.gateway.phase_detect import detect_phases, phase_matches
-from franklinwh_bridge.publish.command_handler import COMMAND_SLUGS
+from franklinwh_bridge.publish.command_handler import COMMAND_SLUGS, short_failure_reason
 from franklinwh_bridge.store import alerts as alert_store
 from franklinwh_bridge.store import dispatch_outcomes
 from franklinwh_bridge.store import link_stats as link_stats_store
@@ -1363,7 +1363,10 @@ async def send_user_command(
     if (engine is not None and slug == "battery_command"
             and str(value).strip() in ("Not Active", "Stop", "Release") and owner != by):
         await engine.note_release(gw_id, owner, by, outcome["result"])
-    return outcome
+    # The reason in a few words, for the UI's toast (#580); "result" keeps all of it.
+    action = str(value).strip() if slug == "battery_command" else ""
+    summary = None if outcome["ok"] else short_failure_reason(outcome["result"], action)
+    return {**outcome, "summary": summary}
 
 
 def require_known_slug(slug: str) -> None:
@@ -1422,7 +1425,7 @@ async def send_gateway_command(
     # This call's outcome, never the handler's leftover state (#97).
     return {
         "ok": outcome["ok"], "slug": body.slug, "gateway_id": gw_id,
-        "result": outcome["result"],
+        "result": outcome["result"], "summary": outcome["summary"],
     }
 
 

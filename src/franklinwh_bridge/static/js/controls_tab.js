@@ -97,6 +97,27 @@ function controlsTab() {
       this.sendCommand('battery_command_power', v);
     },
 
+    // What a command tried to do, in words: "Force Charge 10% (500 W)".
+    _attempt(slug, value) {
+      const pts = Alpine.store('app').points || {};
+      if (slug === 'battery_command') {
+        const pct = pts.battery_command_power_pct;
+        const w = pts.battery_command_power_w;
+        const power = pct ? `${pct}%${w ? ` (${w} W)` : ''}` : (w ? `${w} W` : '');
+        return [value, power].filter(Boolean).join(' ');
+      }
+      const label = {
+        battery_command_power: ['Set power', ' W'],
+        battery_command_power_pct: ['Set power', '%'],
+        battery_command_duration: ['Set duration', ' s'],
+        battery_command_target_soc: ['Set target SoC', '%'],
+        self_reserve_pct: ['Set self-consumption reserve', '%'],
+        tou_reserve_pct: ['Set TOU reserve', '%'],
+        operating_mode: ['Set operating mode', ''],
+      }[slug];
+      return label ? `${label[0]} ${value}${label[1]}` : `${slug.replace(/_/g, ' ')} ${value}`;
+    },
+
     async sendCommand(slug, value) {
       if (this.sending) return;
       this.sending = true;
@@ -114,8 +135,11 @@ function controlsTab() {
         Alpine.store('app').toast(`${slug}: ${data.result}`, 'info');
       } else {
         this.lastResult = data?.result || data?.error || 'Failed';
+        // The card's log keeps the full reason; the toast says what was tried
+        // and why it failed, in one line (#580).
         this._logEntry(slug, value, false, this.lastResult);
-        Alpine.store('app').toast(`Command failed: ${this.lastResult}`, 'error');
+        const why = data?.summary || data?.error || 'failed';
+        Alpine.store('app').toast(`${this._attempt(slug, value)} failed: ${why}. Details in the command log.`, 'error');
       }
 
       // Refresh state

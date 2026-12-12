@@ -202,7 +202,8 @@ async def send_command(
     outcome = await send_user_command(
         request, gw_id, command_handler, body.slug, body.value, _user)
     # This call's outcome, never the handler's leftover state (#97).
-    return {"ok": outcome["ok"], "slug": body.slug, "result": outcome["result"]}
+    return {"ok": outcome["ok"], "slug": body.slug, "result": outcome["result"],
+            "summary": outcome["summary"]}
 
 
 # ── Browser-side connection outages ───────────────────────────────────────────
