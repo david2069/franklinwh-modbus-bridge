@@ -2,14 +2,15 @@
 
 Three supported ways to run it. Pick one:
 
-| Method | Best for | Sign-in | MQTT setup | Step-by-step guide |
+| Method | Best for | Comes from | Sign-in | MQTT setup |
 |---|---|---|---|---|
-| **Home Assistant add-on** | You run HA OS or Supervised | Handled by HA (ingress) | Automatic | [docs/user/install-addon.md](docs/user/install-addon.md) |
-| **Docker Compose** | Standalone, NAS, HA Container | Bridge login | `MQTT_*` in `.env` | [docs/user/install-docker.md](docs/user/install-docker.md) |
-| **Python (development)** | Working on the bridge | Bridge login | Settings → Home Assistant | [docs/user/install-python.md](docs/user/install-python.md) |
+| **Home Assistant add-on** | You run HA OS or Supervised | Prebuilt image, `ghcr.io/david2069/{arch}-franklinwh-modbus-bridge` | Handled by HA (ingress) | Automatic |
+| **Docker Compose** | Standalone, NAS, HA Container | Prebuilt image, `ghcr.io/david2069/franklinwh-modbus-bridge` | Bridge login | `MQTT_*` in `.env` |
+| **Python** | No Docker, or working on the bridge | PyPI `franklinwh-modbus-bridge`, or a clone | Bridge login | Settings → Home Assistant |
 
-This page is the summary. The guides have the prerequisites, checks, updating,
-uninstalling and troubleshooting for each method.
+This page is the summary. The full guide, one page with a section per method
+(prerequisites, checks, updating, uninstalling, troubleshooting), is
+[Installing](docs/user/installing.md).
 
 ---
 
@@ -135,13 +136,23 @@ environment.
 The compose file starts the bridge and an MQTT broker. A throwaway Home
 Assistant for testing starts only with `docker compose --profile ha up -d`.
 
-Full guide, including Podman: [docs/user/install-docker.md](docs/user/install-docker.md).
+Full guide, including Podman: [Installing → Docker](docs/user/installing.md#docker).
 
 ---
 
-## 3. Python (development)
+## 3. Python
 
 Needs Python 3.11 or later (on macOS, `python3` is often 3.9; use e.g. `python3.12`).
+From PyPI:
+
+```bash
+mkdir franklinwh-bridge && cd franklinwh-bridge
+python3.12 -m venv venv && source venv/bin/activate
+pip install franklinwh-modbus-bridge
+ALLOW_INSECURE_AUTH=1 bridge run   # http://localhost:8099
+```
+
+Or from a clone, to work on the bridge:
 
 ```bash
 git clone https://github.com/david2069/franklinwh-modbus-bridge.git

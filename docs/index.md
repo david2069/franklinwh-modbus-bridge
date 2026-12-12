@@ -63,9 +63,9 @@ The bridge talks to the aGate over **Modbus TCP**. It shows live power, battery 
 
 | I want to… | Go to |
 |---|---|
-| Install it in Home Assistant | [Install (HA add-on)](user/install-addon.md) |
-| Run it without Home Assistant | [Install (Docker)](user/install-docker.md) |
-| Run it from source, or develop it | [Install (Python)](user/install-python.md) |
+| Install it in Home Assistant | [Installing → Home Assistant add-on](user/installing.md#home-assistant-add-on) |
+| Run it without Home Assistant | [Installing → Docker](user/installing.md#docker) |
+| Run it from source, or develop it | [Installing → Python](user/installing.md#python) |
 | Connect my aGate, or try a demo | [First run & setup wizard](user/setup-wizard.md) |
 | Learn every screen and setting | [Dashboards & Settings](user/ui/index.md) |
 | Automate charge and discharge | [Scheduler](user/scheduler/index.md) |
