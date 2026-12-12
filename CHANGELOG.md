@@ -13,6 +13,13 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Changed
+- **Releases are built like the Direct Connect bridge's.** Every PR now builds and checks the PyPI
+  package (sdist, wheel, `twine check`, web UI in the wheel). A `v*` tag publishes to PyPI, then
+  creates the tag's GitHub Release with its CHANGELOG section as notes and the sdist and wheel
+  attached (`tools/release_notes.py`; the last Release page was v0.2.14), then installs the
+  published package from PyPI into a clean venv and smoke-checks it.
+
 ### Fixed
 - **Warnings from the phone-notification library are logged properly** (#575). Lines like
   `HA local tap listener: … HTTP 502` (the bridge couldn't open its WebSocket to Home Assistant) reached the
