@@ -13,6 +13,17 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Fixed
+- **Toasts say what was tried, when, in one line** (#580; owner 2026-12-13). A failed command's toast
+  was nine lines of exception text with no action and no time, and identical failures stacked (five
+  Force Charge refusals, five toasts) and never left. Now: the time, what was tried and the reason in a
+  few words (`Force Charge 10% (500 W) failed: this aGate refuses charge commands over Modbus`); the
+  full reason stays in the card's command log, Logs and the write log. The same message again
+  updates the toast on screen (×N, latest time); at most 3 are shown; errors go after 15 s. Command
+  responses gain `summary`.
+- **A failed battery command, and a write the aGate refused, are logged at ERROR** (was WARNING):
+  the command did not run.
+
 ## [0.2.77] — 2026-12-07
 
 ### Added
