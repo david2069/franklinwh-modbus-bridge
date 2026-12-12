@@ -59,7 +59,7 @@ flowchart LR
 
 ## Run a bridge to develop against
 
-From a checkout (see [Install (Python)](../user/install-python.md)):
+From a checkout (see [Installing → Python](../user/installing.md#python)):
 
 ```bash
 source venv/bin/activate
