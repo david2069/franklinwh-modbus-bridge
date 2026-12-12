@@ -80,7 +80,8 @@ def record_write(address: int, data: bytes | bytearray | None, error: BaseExcept
         }
         with _lock:
             _queue.append(row)
-        log = logger.info if error is None else logger.warning
+        # A refused write did not happen: an error, not a warning (#580).
+        log = logger.info if error is None else logger.error
         log("Modbus write @%d %s -> %s (%s)", row["address"], row["values"],
             row["detail"] or "ok", row["initiator"])
     except Exception as exc:  # the audit must never break a write

@@ -453,8 +453,12 @@
            x-transition:leave="transition ease-in duration-150"
            x-transition:leave-start="opacity-100"
            x-transition:leave-end="opacity-0">
-        <span class="flex-1" x-text="toast.message"></span>
-        <button x-show="toast.level === 'error'" @click="$store.app.dismissToast(toast.id)"
+        <span class="shrink-0 font-mono opacity-60" x-text="toast.ts"></span>
+        <span class="flex-1">
+          <span x-text="toast.message"></span>
+          <span x-show="toast.count > 1" class="ml-1 font-semibold" x-text="'×' + toast.count"></span>
+        </span>
+        <button @click="$store.app.dismissToast(toast.id)"
                 class="shrink-0 opacity-60 hover:opacity-100" title="Dismiss" aria-label="Dismiss">&times;</button>
       </div>
     </template>

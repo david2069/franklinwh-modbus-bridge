@@ -1102,18 +1102,33 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
+    // Toasts (#580): one short line with the time it happened. The same message
+    // again updates the one on screen (×N, latest time) instead of stacking
+    // another; at most TOAST_MAX are shown, newest last. Errors stay longer, but
+    // they go too: the full record is the card's command log and Logs, and
+    // errors that never left piled up on every tab.
     toast(message, level = 'info') {
-      const id = Date.now() + Math.random();
-      this.toasts.push({ id, message, level });
-      // Errors stay until dismissed: a failed command that vanishes after 4s
-      // is easy to miss, and is exactly the one that matters.
-      if (level !== 'error') {
-        setTimeout(() => this.dismissToast(id), 4000);
+      const TOAST_MAX = 3;
+      const now = Date.now();
+      const ts = bridgeTime.time(now, true);
+      const same = this.toasts.find(t => t.message === message && t.level === level);
+      if (same) {
+        same.count += 1;
+        same.ts = ts;
+        this.toasts = [...this.toasts.filter(t => t !== same), same];
+      } else {
+        this.toasts.push({ id: now + Math.random(), message, level, ts, count: 1 });
+        if (this.toasts.length > TOAST_MAX) this.toasts.splice(0, this.toasts.length - TOAST_MAX);
       }
+      const t = same || this.toasts[this.toasts.length - 1];
+      clearTimeout(t.timer);
+      t.timer = setTimeout(() => this.dismissToast(t.id), level === 'error' ? 15000 : 4000);
     },
 
     dismissToast(id) {
-      this.toasts = this.toasts.filter(t => t.id !== id);
+      const t = this.toasts.find(x => x.id === id);
+      if (t) clearTimeout(t.timer);
+      this.toasts = this.toasts.filter(x => x.id !== id);
     },
 
     // Commands go to the gateway being viewed. /api/command always meant the
