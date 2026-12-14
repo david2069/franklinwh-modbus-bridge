@@ -836,6 +836,11 @@ document.addEventListener('alpine:init', () => {
       cancelLabel: 'Cancel', danger: false, input: null, inputValue: '', _resolve: null,
     },
 
+    // Progress dialog for an action that takes a while (#587), as Direct Connect's
+    // trackCommand: one line per step, a seconds counter and a time limit.
+    progress: { open: false, title: '', steps: [], result: '', level: '', note: '',
+                elapsed: 0, limit: 0, done: false, retry: null },
+
     // Release modal
     showReleaseModal: false,
     releasing: false,
@@ -1180,6 +1185,66 @@ document.addEventListener('alpine:init', () => {
       st.open = false;
       st._resolve = null;
       if (done) done(result);
+    },
+
+    // Run an action and keep a dialog open until it has really happened (#587).
+    //   steps:  labels; the first is the request itself.
+    //   send:   async () => ({ ok, error }); a refusal ends it at the first step.
+    //   watch:  async () => ({ reached, note }); `reached` = how many steps after the
+    //           first are done. It is called every pollMs until all are, or the limit.
+    //   after:  async () => {}; runs when it ends, whatever the result.
+    // The result is never a quiet success: a time-out says so. Closing early only
+    // hides it, and the result then comes as a toast. Only the user's press of
+    // Try again repeats the action. Resolves with the final level ('ok'|'warn'|'fail').
+    async trackProgress(args) {
+      const { title, steps, send, watch, after, doneText = 'Done', limitS = 90,
+              pollMs = 2000, timeoutText = '' } = args;
+      if (this.progress.open && !this.progress.done) return 'busy';
+      this.progress = { open: true, title, result: '', level: '', note: '', elapsed: 0,
+                        limit: limitS, done: false, retry: args,
+                        steps: steps.map((label, i) => ({ label, state: i === 0 ? 'wait' : 'pending' })) };
+      const p = this.progress;
+      const t0 = Date.now();
+      const tick = setInterval(() => { p.elapsed = Math.round((Date.now() - t0) / 1000); }, 1000);
+      const finish = async (level, result) => {
+        clearInterval(tick);
+        p.elapsed = Math.round((Date.now() - t0) / 1000);
+        Object.assign(p, { level, result, done: true });
+        if (!p.open) this.toast(`${title}: ${result}`, level === 'ok' ? 'info' : 'error');
+        try { if (after) await after(); } catch (_) {}
+        return level;
+      };
+      let sent;
+      try { sent = await send(); } catch (e) { sent = { ok: false, error: e.message }; }
+      if (!sent || !sent.ok) {
+        p.steps[0].state = 'fail';
+        return finish('fail', `Not done: ${(sent && sent.error) || 'unknown error'}.`);
+      }
+      p.steps[0].state = 'done';
+      const last = p.steps.length - 1;
+      let reached = 0;
+      while (Date.now() - t0 < limitS * 1000) {
+        let w = {};
+        try { w = (await watch()) || {}; } catch (_) {}
+        reached = Math.max(0, Math.min(last, w.reached || 0));
+        p.note = w.note || '';
+        p.steps.forEach((s, i) => {
+          if (i === 0) return;
+          s.state = i <= reached ? 'done' : (i === reached + 1 ? 'wait' : 'pending');
+        });
+        if (reached >= last) {
+          p.note = '';
+          return finish('ok', `${doneText} (${Math.round((Date.now() - t0) / 1000)} s).`);
+        }
+        await new Promise(res => setTimeout(res, pollMs));
+      }
+      if (last > 0) p.steps[Math.min(reached + 1, last)].state = 'fail';
+      return finish('warn', timeoutText || `Not confirmed after ${limitS} s.`);
+    },
+    closeProgress() { this.progress.open = false; },
+    retryProgress() {
+      const args = this.progress.retry;
+      if (args && this.progress.done) this.trackProgress(args);
     },
 
     // ── Release control helpers ──────────────────────────

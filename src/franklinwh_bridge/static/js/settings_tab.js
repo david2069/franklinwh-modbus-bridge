@@ -119,12 +119,10 @@ function settingsTab() {
     gwTestResults: {},     // per-gateway TCP test result, keyed by gateway id
     gwDiagLocalApi: false, // Diagnose also checks :9000 (opt-in, #565)
     gwDiagResults: {},     // per-gateway diagnose result, keyed by gateway id
-    gwRestartResults: {},  // per-gateway restart result, keyed by gateway id
     lifecycle: null,       // GET api/lifecycle/check: busy gateways, bridge restart support
     bridgeRestartResult: null,
     gwHealthResults: {},   // per-gateway force-healthcheck result, keyed by gateway id
     gwDefaultResult: null, // Make default result, shown in the Edit dialog
-    gwPollResults: {},     // per-gateway stop/start result from the Edit dialog, keyed by gateway id
     // Modbus client pause in the Edit dialog (#554): the form, and its result (stays in the dialog).
     gwPause: { open: false, minutes: '60', until: '', reason: '' },
     gwPauseResult: null,   // { ok, msg, refused } — refused offers Release and pause
@@ -1281,21 +1279,7 @@ function settingsTab() {
 
     async restartGw(gwId) {
       if (!await this._confirmLifecycle(`Restart gateway ${gwId}?`, 'Restart', gwId)) return;
-      this.gwBusy = true;
-      this.gwRestartResults = { ...this.gwRestartResults, [gwId]: { testing: true } };
-      try {
-        const data = await fetchJSON(`api/gateways/${gwId}/restart`, { method: 'POST' });
-        if (data && data.restarted) {
-          // Shown in the Edit gateway dialog it is run from (#351): no toast.
-          this.gwRestartResults = { ...this.gwRestartResults, [gwId]: { ok: true, msg: 'Restarted — reconnecting…' } };
-        } else {
-          const msg = data?.error || data?.detail || 'unknown';
-          this.gwRestartResults = { ...this.gwRestartResults, [gwId]: { ok: false, msg } };
-        }
-      } finally {
-        this.gwBusy = false;
-        await this.loadGateways();
-      }
+      await this._trackGw(gwId, 'restart');
     },
 
     async forceHealthcheckGw(gwId) {
@@ -1321,37 +1305,58 @@ function settingsTab() {
       return this.gwList.find(g => g.id === gwId) || null;
     },
 
-    // inDialog: run from the Edit gateway dialog, so the result shows there, not as a toast (#351).
-    async startGw(gwId, inDialog = false) {
-      this.gwBusy = true;
-      if (inDialog) this.gwPollResults = { ...this.gwPollResults, [gwId]: { testing: true, msg: 'Starting…' } };
-      try {
-        const data = await fetchJSON(`api/gateways/${gwId}/start`, { method: 'POST' });
-        const ok = !!(data && data.started);
-        const msg = ok ? `Gateway ${gwId} started` : 'Start failed: ' + (data?.error || data?.detail || 'unknown');
-        if (inDialog) this.gwPollResults = { ...this.gwPollResults, [gwId]: { ok, msg } };
-        else Alpine.store('app').toast(msg, ok ? 'info' : 'error');
-      } finally {
-        this.gwBusy = false;
-        // Always resync — the row may have been stale (e.g. already running/stopped).
-        await this.loadGateways();
-      }
+    // Start, Stop and Restart keep a progress dialog open until the gateway really
+    // polls (or has stopped), it fails, or the time limit passes (#587). The list is
+    // reloaded on every check, so the switch shows the real state when it ends, and
+    // gwBusy holds the switch until then: a second click can't send a second Start.
+    async startGw(gwId) {
+      await this._trackGw(gwId, 'start');
     },
 
-    async stopGw(gwId, inDialog = false) {
+    async stopGw(gwId) {
       if (!await this._confirmLifecycle(`Stop gateway ${gwId}?`, 'Stop', gwId)) return;
+      await this._trackGw(gwId, 'stop');
+    },
+
+    async _trackGw(gwId, action) {
+      const row = this.gwRow(gwId);
+      const name = (row && row.name) || gwId;
+      const before = row ? row.last_good_ts : null;   // a new reading changes it
+      const up = action !== 'stop';
+      const verb = { start: 'Starting', stop: 'Stopping', restart: 'Restarting' }[action];
       this.gwBusy = true;
-      if (inDialog) this.gwPollResults = { ...this.gwPollResults, [gwId]: { testing: true, msg: 'Stopping…' } };
       try {
-        const data = await fetchJSON(`api/gateways/${gwId}/stop`, { method: 'POST' });
-        const ok = !!(data && data.stopped);
-        const msg = ok ? `Gateway ${gwId} stopped` : 'Stop failed: ' + (data?.error || data?.detail || 'unknown');
-        if (inDialog) this.gwPollResults = { ...this.gwPollResults, [gwId]: { ok, msg } };
-        else Alpine.store('app').toast(msg, ok ? 'info' : 'error');
+        await Alpine.store('app').trackProgress({
+          title: `${verb} gateway ${name}`,
+          steps: up
+            ? [`${action === 'start' ? 'Start' : 'Restart'} sent to the bridge`,
+               'Connected to the aGate', 'First reading received']
+            : ['Stop sent to the bridge', 'Stopped: the aGate connection is closed'],
+          limitS: up ? 90 : 30,
+          doneText: up ? 'Polling' : 'Stopped',
+          timeoutText: up
+            ? 'Not polling yet after 90 s. The bridge keeps trying to connect: the error is below, and the switch shows the state.'
+            : 'Not stopped after 30 s: check the Logs tab.',
+          send: async () => {
+            const data = await fetchJSON(`api/gateways/${encodeURIComponent(gwId)}/${action}`, { method: 'POST' });
+            const ok = !!(data && (data.started || data.stopped || data.restarted));
+            return { ok, error: data?.detail || data?.error };
+          },
+          watch: async () => {
+            await this.loadGateways();
+            const g = this.gwRow(gwId);
+            if (!g) return { reached: 0 };
+            if (!up) return { reached: !g.polling && !this.gwRunning(g) ? 1 : 0 };
+            const read = g.polling && g.last_good_ts != null && g.last_good_ts !== before;
+            const reached = read ? 2 : (g.connected || g.polling ? 1 : 0);
+            const note = g.serial_refused ? g.serial_refused
+              : (!read && g.last_error ? `Last error: ${g.last_error}` : '');
+            return { reached, note };
+          },
+          after: () => this.loadGateways(),
+        });
       } finally {
         this.gwBusy = false;
-        // Always resync — the row may have been stale (e.g. already stopped).
-        await this.loadGateways();
       }
     },
 

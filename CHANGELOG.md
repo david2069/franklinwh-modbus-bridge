@@ -27,6 +27,15 @@ lands, not backfilled later.
   responses gain `summary`.
 - **A failed battery command, and a write the aGate refused, are logged at ERROR** (was WARNING):
   the command did not run.
+- **Settings → Site & Gateways: the gateway switch shows the real state after Start, and a second click no
+  longer restarts the gateway** (#587). Start, Stop and Restart now open a progress dialog (as Direct Connect's)
+  that stays until the gateway really polls or has stopped. It shows one line per step (sent → connected to
+  the aGate → first reading received), a seconds counter and a time limit (90 s; 30 s for Stop), and the last
+  connection error while it waits. A time-out says so; it is never shown as success. Try again only repeats on
+  the user's press; Hide gives the result as a toast. The switch is amber while a started gateway is still
+  connecting, and is held until the action ends. `POST /api/gateways/{id}/start` on a gateway that is already
+  running now leaves it running (`already_running: true`) instead of stopping and reopening the aGate
+  connection; Restart still does that.
 
 ## [0.2.77] — 2026-12-07
 
