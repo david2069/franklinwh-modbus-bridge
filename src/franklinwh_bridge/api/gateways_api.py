@@ -1074,6 +1074,11 @@ async def start_gateway_endpoint(
     await update_gateway(db, gw_id, enabled=1, autostart=1)
     await _clear_pause(request, gw_id)
 
+    # Already running (connected, or still connecting): a second Start must not stop
+    # and reopen the aGate connection (#587). Restart is the action that does that.
+    if registry.get(gw_id) is not None:
+        return {"started": True, "gateway_id": gw_id, "already_running": True}
+
     inst = await registry.start_gateway(gw_id)
     if inst is None:
         raise HTTPException(500, f"Failed to start gateway '{gw_id}'")

@@ -118,9 +118,17 @@ async def test_unchanged_poll_interval_records_nothing(client):
     ("stop", "stopped"), ("start", "started"), ("restart", "restarted"),
 ])
 async def test_gateway_lifecycle_is_recorded(client, action, word):
+    if action == "start":  # gw1 is running: Start of a running gateway does nothing (#587)
+        client.app.state.registry.running.discard("gw1")
     assert (await client.post(f"/api/gateways/gw1/{action}")).status_code == 200
     (a,) = await _admin_alerts(client.db)
     assert a["message"] == f"Gateway gw1 {word} (by root)" and a["gateway_id"] == "gw1"
+
+
+async def test_start_of_a_running_gateway_records_nothing(client):
+    out = (await client.post("/api/gateways/gw1/start")).json()
+    assert out["already_running"] is True
+    assert await _admin_alerts(client.db) == []
 
 
 async def test_viewer_cannot_stop(client):

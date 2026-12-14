@@ -497,6 +497,42 @@
     </div>
   </div>
 
+  <!-- Progress dialog (#587): stays until the action has really happened, failed or timed out -->
+  <div x-show="$store.app.progress.open" x-cloak data-testid="progress-dialog"
+       class="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+       @keydown.escape.window="$store.app.closeProgress()">
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+    <div class="relative w-full max-w-md rounded-lg shadow-2xl overflow-hidden border"
+         style="background: var(--surface-0); border-color: var(--border);">
+      <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--border);">
+        <div class="text-sm font-semibold text-slate-100" x-text="$store.app.progress.title"></div>
+        <div class="text-xs tabular-nums whitespace-nowrap shrink-0 ml-3 text-slate-500" data-role="elapsed"
+             x-text="$store.app.progress.elapsed + ' s of max ' + $store.app.progress.limit + ' s'"></div>
+      </div>
+      <ul class="px-5 py-4 space-y-2 text-sm">
+        <template x-for="s in $store.app.progress.steps" :key="s.label">
+          <li class="flex items-center gap-2" :data-state="s.state"
+              :class="s.state === 'done' ? 'text-emerald-400' : s.state === 'fail' ? 'text-red-400' : s.state === 'wait' ? 'text-slate-100' : 'text-slate-500'">
+            <span class="w-4 text-center" x-text="s.state === 'done' ? '✓' : s.state === 'fail' ? '✕' : s.state === 'wait' ? '…' : '·'"></span>
+            <span x-text="s.label"></span>
+          </li>
+        </template>
+      </ul>
+      <div x-show="$store.app.progress.done" class="px-5 pb-3 text-sm" data-role="result"
+           :class="$store.app.progress.level === 'ok' ? 'text-emerald-400' : $store.app.progress.level === 'warn' ? 'text-amber-400' : 'text-red-400'"
+           x-text="$store.app.progress.result"></div>
+      <div x-show="$store.app.progress.note" class="px-5 pb-3 text-xs text-slate-400 font-mono" data-role="note"
+           x-text="$store.app.progress.note"></div>
+      <div class="flex justify-end gap-2 px-5 py-3 border-t" style="background: var(--surface-1); border-color: var(--border);">
+        <button x-show="$store.app.progress.done && $store.app.progress.level !== 'ok' && $store.app.progress.retry"
+                class="btn btn-sm btn-primary" data-role="try-again"
+                @click="$store.app.retryProgress()">Try again</button>
+        <button class="btn btn-sm btn-secondary" data-role="close" @click="$store.app.closeProgress()"
+                x-text="$store.app.progress.done ? 'Close' : 'Hide'"></button>
+      </div>
+    </div>
+  </div>
+
   </div> <!-- closes x-data scope -->
 
 {% include "partials/disclaimer_modal.html" %}
