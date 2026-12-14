@@ -13,6 +13,12 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Fixed
+- **Warnings from the phone-notification library are logged properly** (#575). Lines like
+  `HA local tap listener: … HTTP 502` (the bridge couldn't open its WebSocket to Home Assistant) reached the
+  add-on Log with no date, time, level or source, and never reached **Logs → App log**. They now carry the
+  same timestamp and format as every other line and are kept in the Logs tab, like the Modbus library's.
+
 ## [0.2.77] — 2026-12-07
 
 ### Added
