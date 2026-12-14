@@ -7,6 +7,25 @@ The developer changelog, with every change in detail, is
 [CHANGELOG.md](https://github.com/david2069/franklinwh-modbus-bridge/blob/main/CHANGELOG.md)
 in the repository.
 
+## 0.2.78 — 2026-12-14
+
+### Changed
+- **The add-on is no longer built on your Home Assistant machine.** It now downloads a ready-made image,
+  so installs and updates are faster and need no build on the host. Standalone Docker gets a ready-made
+  image too (`docker compose pull`), pinned to the release: it never updates by surprise.
+- **One Installing page** in the documentation, with a section for each way to install.
+
+### Fixed
+- **Gateway Start, Stop and Restart show their progress** (Settings → Site & Gateways). A dialog shows each
+  step and stays until the gateway really reads from the aGate or has stopped, with the last connection
+  error while it waits. A time-out says so; it is never shown as success. The switch is amber while a
+  gateway is still connecting. Pressing Start on a gateway that is already running no longer restarts it.
+- **Toasts are short and say what was tried and when.** The same message again updates the toast already
+  on screen (×N) instead of stacking; at most 3 are shown and errors go after 15 s.
+- **A failed battery command is logged as an error** (was a warning): the command did not run.
+- **Warnings from the phone-notification part are logged properly**, with date, time and level, and appear
+  in **Logs → App log**.
+
 ## 0.2.77 — 2026-12-07
 
 ### Added
