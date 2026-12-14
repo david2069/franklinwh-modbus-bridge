@@ -1,13 +1,21 @@
 name: Publish to PyPI
 # Builds the sdist and wheel and uploads them to PyPI as franklinwh-modbus-bridge, using PyPI
 # trusted publishing (OIDC): no token is stored. PyPI trusts this workflow file name and the
-# `pypi` environment, as set up on pypi.org by the owner.
+# `pypi` environment, as set up on pypi.org by the owner, so the file keeps its name.
 #
-# Pushing a v* tag builds and publishes that tag. workflow_dispatch builds a given ref (build
-# only by default) or publishes one that was never uploaded, e.g. v0.2.74, the first upload.
-# The tag must match pyproject.toml's version, and PyPI never accepts the same version twice,
-# so what is published is the tagged release.
+# Same steps as the Direct Connect bridge's release.yml:
+#   - every PR builds the sdist and wheel and checks them, so packaging never breaks silently;
+#   - a v* tag builds, publishes to PyPI, then creates the GitHub Release for the tag, with
+#     the version's CHANGELOG.md section as notes (tools/release_notes.py) and the sdist and
+#     wheel attached;
+#   - after publishing, the published package is installed from PyPI into a clean venv and
+#     smoke-checked (tools/install_smoke.py), as users install it.
+#
+# workflow_dispatch builds a given tag (build only by default) or publishes one that was never
+# uploaded. The tag must match pyproject.toml's version, and PyPI never accepts the same
+# version twice, so what is published is the tagged release.
 on:
+  pull_request:
   push:
     tags:
       - "v*"
@@ -17,16 +25,22 @@ on:
         description: "Tag to build (e.g. v0.2.74)"
         required: true
       publish:
-        description: "Upload to PyPI (false = build only)"
+        description: "Upload to PyPI and create the GitHub Release (false = build only)"
         type: boolean
         default: false
 
 permissions:
   contents: read
 
+env:
+  # The tag being released; empty on a PR.
+  REF: ${{ inputs.ref || (github.ref_type == 'tag' && github.ref_name) || '' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,13 +50,23 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check the tag matches the package version
-        env:
-          REF: ${{ inputs.ref || github.ref_name }}
+      - name: Read the package version
+        id: version
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+          test -n "$version" || { echo "::error::no version in pyproject.toml"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check the tag matches the package version
+        if: env.REF != ''
+        run: |
+          version=${{ steps.version.outputs.version }}
           echo "ref $REF, pyproject $version"
           test "$REF" = "v$version" || { echo "::error::$REF is not v$version"; exit 1; }
+
+      - name: Check CHANGELOG.md has notes for the release
+        if: env.REF != ''
+        run: python3 tools/release_notes.py "${{ steps.version.outputs.version }}" > /dev/null
 
       - name: Build
         run: |
@@ -57,6 +81,18 @@ jobs:
           unzip -Z1 dist/*.whl >> files.txt
           bad=$(grep -E '^(private|tests|docs|addon|tools)/|\.env$|\.db$|\.log$' files.txt || true)
           test -z "$bad" || { echo "::error::unexpected files:"; echo "$bad"; exit 1; }
+
+      - name: Web UI is in the wheel
+        run: |
+          python - <<'EOF'
+          import glob, zipfile
+          names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
+          pkg = "franklinwh_bridge/"
+          static = [n for n in names if n.startswith(pkg + "static/")]
+          templates = [n for n in names if n.startswith(pkg + "templates/")]
+          print(f"{len(names)} files, {len(static)} static/, {len(templates)} templates/")
+          assert static and templates, "wheel is missing the web UI"
+          EOF
 
       - uses: actions/upload-artifact@v4
         with:
@@ -79,3 +115,85 @@ jobs:
           path: dist/
 
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    # The GitHub Release page for the tag, once PyPI has the version.
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Create the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/release_notes.py "${{ needs.build.outputs.version }}" > notes.md
+          gh release create "$REF" dist/* --verify-tag --title "$REF" --notes-file notes.md
+
+  pypi-installed:
+    # Install the published package from PyPI, as users do, and smoke-check it with a demo
+    # gateway and a broker. Retries while PyPI's index catches up with the upload.
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+
+      # The oldest Python pyproject.toml allows.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Broker
+        run: |
+          docker run -d --name mosquitto -p 1883:1883 \
+            -v "$PWD/docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2
+
+      - name: pip install from PyPI into a clean venv
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          for i in $(seq 1 20); do
+            "$RUNNER_TEMP/venv/bin/pip" install -q --no-cache-dir "franklinwh-modbus-bridge==$VERSION" && exit 0
+            echo "not on PyPI yet, retrying ($i)"; sleep 30
+          done
+          exit 1
+
+      - name: bridge run
+        run: |
+          mkdir -p "$RUNNER_TEMP/site/data"
+          cd "$RUNNER_TEMP/site"
+          ALLOW_INSECURE_AUTH=1 TZ=Etc/UTC MQTT_HOST=127.0.0.1 MQTT_PORT=1883 \
+            nohup "$RUNNER_TEMP/venv/bin/bridge" run --host 127.0.0.1 --port 8100 \
+            > "$GITHUB_WORKSPACE/bridge.log" 2>&1 &
+
+      - name: Smoke check
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" tools/install_smoke.py --base http://127.0.0.1:8100 \
+            --version "$VERSION" --env dev --password-from-log bridge.log --log bridge.log \
+            --out smoke-out --mqtt 127.0.0.1:1883
+
+      - name: Mask the generated password in the log
+        if: always()
+        run: |
+          test -f bridge.log && sed -i -E 's/(GENERATED password: )[^ ]+/\1<masked>/' bridge.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pypi-installed
+          path: |
+            bridge.log
+            smoke-out/
