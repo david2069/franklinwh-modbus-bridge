@@ -16,7 +16,7 @@ The bridge depends on `franklinwh-modbus`. It is sourced one of two ways:
 
 **Rule: always pin an immutable ref — never an unpinned branch.** A branch
 (`develop`) is non-reproducible and, because Docker caches the `RUN pip install`
-layer by instruction text, a plain `docker compose build` would silently reuse a
+layer by instruction text, a plain source build would silently reuse a
 stale library and never re-clone.
 
 ### Current state (2026-06)
@@ -38,10 +38,12 @@ RUN pip install --no-cache-dir pyserial \
 
 - **Reproducible** — the same `FWM_REF` always installs the same code.
 - **Cache-busting** — `FWM_REF` is part of the `RUN` command, so bumping it
-  invalidates the layer; an upgrade is picked up by a plain
-  `docker compose build` **without** `--no-cache`.
+  invalidates the layer; an upgrade is picked up by a plain source build
+  (`docker compose -f docker-compose.yml -f docker-compose.build.yml build`) **without** `--no-cache`.
+  `docker-compose.yml` alone has nothing to build: it pulls the release image (#573).
 - **Upgrade** — edit `FWM_REF` in the `Dockerfile` (tracked, one line), or for a
-  one-off: `docker compose build --build-arg FWM_REF=<tag-or-sha> app`.
+  one-off: `docker compose -f docker-compose.yml -f docker-compose.build.yml build --build-arg FWM_REF=<tag-or-sha> app`.
+  Keep `addon/Dockerfile`'s `FWM_REF` the same (`tests/unit/test_standalone_image.py`).
 - **Prefer a release tag** (`v0.9.3`) over a raw SHA once a release is cut —
   self-documenting and tied to a published artifact.
 
@@ -152,19 +154,33 @@ Home Assistant offers **Update available** only when `addon/config.yaml`'s
 **Changelog** link. Until 0.2.0 the version never moved, so no install was ever
 offered an update. For each release:
 
-1. Bump the version in **all four** places: `addon/config.yaml` (`version`),
-   `pyproject.toml`, `src/franklinwh_bridge/__init__.py`, and
-   `addon/Dockerfile`'s `ARG BRIDGE_REF=vX.Y.Z` (the code the add-on installs;
-   0.2.15 missed it and shipped 0.2.14's code, #253).
+1. Bump the version in **all five** places: `addon/config.yaml` (`version`),
+   `pyproject.toml`, `src/franklinwh_bridge/__init__.py`,
+   `addon/Dockerfile`'s `ARG BRIDGE_REF=vX.Y.Z` (the code a Supervisor build of
+   the add-on installs; 0.2.15 missed it and shipped 0.2.14's code, #253), and
+   the `image:` tag in `docker-compose.yml`
+   (`ghcr.io/david2069/franklinwh-modbus-bridge:X.Y.Z`, #573).
 2. Add a `## X.Y.Z — date` entry at the top of `addon/CHANGELOG.md`, written
    for users (what they'll notice), not the developer changelog.
 3. Move the root `CHANGELOG.md`'s `[Unreleased]` entries under `[X.Y.Z]`.
 4. Update `addon/DOCS.md` (the add-on's Documentation tab) if behaviour changed.
-5. Merge to `main`, then tag `vX.Y.Z`. The add-on installs the bridge from
-   `main` (`BRIDGE_REF`), so the code is live as soon as HA rebuilds it.
+5. **Publish the images before merging** (#300, #573): run **Publish images**
+   (`.github/workflows/publish-image.yml`) by hand with `ref` = the release
+   branch and `push` = true. It pushes
+   `ghcr.io/david2069/{arch}-franklinwh-modbus-bridge:X.Y.Z` (add-on, aarch64 and
+   amd64) and `ghcr.io/david2069/franklinwh-modbus-bridge:X.Y.Z` (standalone, one
+   amd64 + arm64 image), and refuses a version that already exists. Once `main`'s
+   `addon/config.yaml` names X.Y.Z, every add-on install and update pulls that
+   tag, so it must exist first. The HAOS VM run (G1) then tests those images.
+   This is the same order as franklinwh-direct-connect-bridge.
+6. Merge to `main`, then tag `vX.Y.Z`. The tag runs the install smoke test
+   against the published standalone image (`docker-published`).
 
-`tests/unit/test_addon_release.py` fails if the four disagree or the
-add-on changelog's newest entry isn't the current version.
+`tests/unit/test_addon_release.py` and `tests/unit/test_standalone_image.py`
+fail if the five disagree or the add-on changelog's newest entry isn't the
+current version. Nothing is compiled on a user's machine: the add-on pulls its
+image (`image:` in `addon/config.yaml`) and `docker compose pull` fetches the
+standalone one.
 
 ---
 
