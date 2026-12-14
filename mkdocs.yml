@@ -82,15 +82,19 @@ exclude_docs: |
   /reference/
   _*.py
 
+# The old per-install pages point to user/installing.md; built, so their URLs keep working.
+not_in_nav: |
+  /user/install-addon.md
+  /user/install-docker.md
+  /user/install-python.md
+
 nav:
   - Home: index.md
   - Help & Community:
     - "Discussions — ask anything": https://github.com/david2069/franklinwh-modbus-bridge/discussions
     - Issues: https://github.com/david2069/franklinwh-modbus-bridge/issues
   - Getting Started:
-    - Install (HA add-on): user/install-addon.md
-    - Install (Docker): user/install-docker.md
-    - Install (Python): user/install-python.md
+    - Installing: user/installing.md
     - First run & setup wizard: user/setup-wizard.md
     - "Battery dispatch: best practice": user/battery-dispatch-best-practice.md
   - Dashboards & Settings:
