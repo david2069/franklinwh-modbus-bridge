@@ -107,6 +107,23 @@ def is_charge_refusal(action: str, msg: str) -> bool:
     return action == "Force Charge" and bool(m) and int(m.group(1)) == 3
 
 
+def short_failure_reason(msg: str, action: str = "") -> str:
+    """A failed command's reason in a few words, for a toast (#580).
+
+    The full reason (exception, meaning, firmware note, docs reference) stays in
+    the card's command log, Logs and the dispatch record; a toast that carries
+    all of it is nine lines long and is not read.
+    """
+    if is_charge_refusal(action, msg):
+        return "this aGate refuses charge commands over Modbus"
+    m = _MODBUS_EXCEPTION_RE.search(msg or "")
+    if m:
+        code = int(m.group(1))
+        meaning = MODBUS_EXCEPTIONS.get(code, "").split(":")[0]
+        return f"rejected by the aGate ({meaning or f'exception {code}'})"
+    return (msg or "failed").split(". ")[0].rstrip(".")
+
+
 def explain_command_failure(msg: str, stopped_previous: bool = False) -> str:
     """A failed command's reason in words: what the code means and that it didn't run.
 
@@ -900,7 +917,8 @@ class CommandHandler:
         )
         if self._on_state_changed:
             await self._on_state_changed()
-        logger.warning("Battery command FAILED: %s %s — %s", display_action,
+        # ERROR, not WARNING: the command asked for did not run (#580).
+        logger.error("Battery command FAILED: %s %s — %s", display_action,
                        power_label or f"{abs(watts)}W", msg)
 
     async def _release_command(self, reason: str = "release") -> None:
