@@ -13,6 +13,8 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+## [0.2.78] — 2026-12-14
+
 ### Changed
 - **Releases are built like the Direct Connect bridge's.** Every PR now builds and checks the PyPI
   package (sdist, wheel, `twine check`, web UI in the wheel). A `v*` tag publishes to PyPI, then
