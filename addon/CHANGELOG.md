@@ -7,6 +7,16 @@ The developer changelog, with every change in detail, is
 [CHANGELOG.md](https://github.com/david2069/franklinwh-modbus-bridge/blob/main/CHANGELOG.md)
 in the repository.
 
+## 0.2.79 — 2026-12-15
+
+### Fixed
+- **Wrong readings after a slow reply from the aGate should stop.** When the aGate answered a read late,
+  the bridge could take that late answer as the reply to its next read. Values stayed wrong until it
+  reconnected: a battery level of 30066 %, or an export total in the quadrillions of kWh. Each reply is now
+  matched to its own request, and a late one is dropped. This comes with the Modbus library update to
+  0.20.0. It is the likely fix for both readings, not yet confirmed over time on a real aGate.
+- **A read that simply times out no longer drops the connection** to the aGate.
+
 ## 0.2.78 — 2026-12-14
 
 ### Changed
