@@ -13,6 +13,23 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Changed
+- **Modbus library (`franklinwh-modbus`) updated from 0.17.0 to 0.20.0** (`pyproject.toml`, `requirements.txt`,
+  both Dockerfiles' `FWM_REF`). The library's own changelog marks 0.18–0.20 as having no breaking changes. What it
+  brings the bridge:
+  - **Garbled readings after a timeout should stop** (library #191). The aGate's late reply to a read that had
+    timed out was taken as the answer to the next read, so values were wrong until the session reconnected: scale
+    factors read as text (W_SF 30066) and energy counters picked up a stray word. Requests now carry their own
+    transaction ID, and a reply to an earlier request is dropped. This is the likely cause of #552 (SoC 30066 %)
+    and #581 (an export total of 3390084619503152.50 kWh); not yet confirmed on the aGate.
+  - **A clean read timeout no longer drops the connection**, since the aGate serves one client at a time. A reply
+    cut off part-way still does.
+  - **New read-only helpers** the bridge doesn't use yet: `dispatch_source()`, which tells whether the battery is
+    being forced through Model 704 or the 17000 registers (for #590); also `read_non_sunspec()`,
+    `dispatch_support()` and `charge_paths()`.
+  - Checked against the gateway emulator (V12R02B65D00 profile) over Modbus TCP. All 17 models were read, the
+    SunSpec scan still binds base 0 (the bridge's #308 patch still applies), and the gateway polls with no errors.
+
 ## [0.2.78] — 2026-12-14
 
 ### Changed
