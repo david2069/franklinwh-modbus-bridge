@@ -13,6 +13,8 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+## [0.2.79] — 2026-12-15
+
 ### Changed
 - **Modbus library (`franklinwh-modbus`) updated from 0.17.0 to 0.20.0** (`pyproject.toml`, `requirements.txt`,
   both Dockerfiles' `FWM_REF`). The library's own changelog marks 0.18–0.20 as having no breaking changes. What it
