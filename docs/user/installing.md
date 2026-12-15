@@ -138,7 +138,7 @@ access to the HA host, which the official SSH add-on doesn't give.
 
 **Where:** a prebuilt image for each release, for amd64 and arm64 (e.g. Raspberry Pi 4/5, Apple silicon): `ghcr.io/david2069/franklinwh-modbus-bridge:<version>`. `docker-compose.yml` names the release's version; there is no `latest` tag, so you only move to a new version by choice.
 
-**How:** clone the repository for its compose file, set `.env`, `docker compose pull` and `up -d`.
+**How:** clone the repository for its compose file, set `.env`, `docker compose pull` and `up -d`. Or, mainly for developers and testers, [pull the image by hand](#pull-the-image-by-hand-no-compose) and `docker run` it.
 
 ### Before you start
 
@@ -253,6 +253,45 @@ Data lives in the `app-data` volume and survives updates. Migrations are forward
     Without `-v` the volumes (database, broker data) stay, ready for a later `up`.
 3. Remove the images if you want the disk back: `docker image ls` shows `ghcr.io/david2069/franklinwh-modbus-bridge` (or, if you built from source, `franklinwh-modbus-bridge-app`), `eclipse-mosquitto` and `home-assistant`.
 4. Delete the `franklinwh-modbus-bridge` folder.
+
+### Pull the image by hand (no Compose)
+
+Mainly for developers and testers. You can run a release, or a different one, without cloning the repository or using Compose, so it is quicker to set up. You start only the bridge: there is no bundled MQTT broker, so point it at your own.
+
+**Pick the version you need.** There is no `latest` tag. The tags are the release versions, listed on the [package page](https://github.com/david2069/franklinwh-modbus-bridge/pkgs/container/franklinwh-modbus-bridge) and in the [releases](https://github.com/david2069/franklinwh-modbus-bridge/releases). Take the release you mean to test or run. A bug report should name the version it was seen on. The images are public, so no `docker login` is needed. One tag covers amd64 and arm64, and Docker pulls the one that matches your machine.
+
+```bash
+docker pull ghcr.io/david2069/franklinwh-modbus-bridge:0.2.79
+
+docker run -d --name fwhbridge-app --restart unless-stopped \
+  -p 8100:8099 \
+  -v fwhbridge-data:/data \
+  -e TZ=Europe/London \
+  -e ADMIN_PASSWORD=choose-one \
+  -e MQTT_HOST=192.0.2.10 \
+  ghcr.io/david2069/franklinwh-modbus-bridge:0.2.79
+```
+
+- **Required:** `TZ`. The image has no zone of its own, and schedules run on this clock.
+- **Optional:** the rest of the [`.env` settings](#1-get-the-compose-file-and-make-env) work the same way as `-e NAME=value`, or put them in a file with `--env-file .env`. Leave out `MQTT_HOST` to run without Home Assistant.
+- **Data:** your data lives in the `fwhbridge-data` volume, so keep the same `-v` on every run.
+
+Check it is the version you pulled:
+
+```bash
+curl -s http://localhost:8100/api/status        # "version":"0.2.79","environment":"docker"
+docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' \
+  ghcr.io/david2069/franklinwh-modbus-bridge:0.2.79   # the commit it was built from
+```
+
+**To change version:** take a backup first (**Settings → Data & Backup → Create Backup**). Then pull the new tag, `docker rm -f fwhbridge-app`, and run the same `docker run` with the new tag. Going back to an older version after a newer one has migrated the database is not supported: restore the backup into a fresh volume instead.
+
+!!! warning "One client per aGate"
+    The aGate serves one Modbus client at a time. Don't point a test container at an aGate
+    that another bridge (the add-on, a Compose install) is already polling. Stop that one
+    first, or leave `MODBUS_HOST` empty and use the [setup wizard's demo gateway](setup-wizard.md).
+
+The Home Assistant add-on images (`ghcr.io/david2069/{arch}-franklinwh-modbus-bridge`) are built for the Supervisor. To run the bridge outside HA, use this standalone image.
 
 ### Podman
 

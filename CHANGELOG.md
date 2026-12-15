@@ -13,6 +13,17 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Documentation
+- **Installing → Docker → "Pull the image by hand (no Compose)"** (owner, 2026-12-15). How to run a chosen release's
+  standalone image with `docker pull` / `docker run`, without cloning the repository or using Compose, mainly for
+  developers and testers. Covers:
+  - choosing the version (no `latest` tag; where the tags are listed) and that no `docker login` is needed;
+  - the required `TZ`, the data volume, and using your own MQTT broker;
+  - checking the running version (`/api/status`, the image's revision label);
+  - changing version safely, and one client per aGate.
+
+  Every command was run against the published 0.2.79 image.
+
 ## [0.2.79] — 2026-12-15
 
 ### Changed
