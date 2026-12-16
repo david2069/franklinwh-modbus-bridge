@@ -13,6 +13,21 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Changed
+- **System view is a page, not an overlay (#596)**, as the Direct Connect bridge (its #1084). The top bar, sidebar and
+  the phone's **More** sheet open it as a page under the Dashboard (`?tab=systemview`). It fills the space between
+  the top bar and the bottom bar, and other tabs leave it. The ✕ button becomes **Full screen**, which covers the
+  whole window (a CSS layer, so it works inside HA ingress) until **Exit full screen** or Esc. An old `#system` link
+  and the **Start on System view** option still open it.
+  - Uses franklinwh-system-view's inline mode: the pin moves from `>=0.4.1,<0.5` to `>=0.6.0,<0.7`, which also brings
+    0.5's iPhone-in-HA top band fix, a phone **Fit** fix and the optional solar forecast box. That box stays empty
+    here: the bridge sends no forecast.
+  - Checked with Playwright at 1366×900 and 390×844:
+    - each entry opens the page inline, the diagram is drawn, and the page ends above the phone's bottom bar;
+    - Full screen covers the window; Esc and Exit full screen return to the page;
+    - Dashboard leaves the page, and `#system` opens it.
+
+    `tools/console_gate.py` passes.
 ### Fixed
 - **The running version is easy to find on a phone (#595).** The **More** sheet now ends with
   `FranklinWH Modbus Bridge v<version>`, in the same place as the Direct Connect bridge (its #326). Until now the

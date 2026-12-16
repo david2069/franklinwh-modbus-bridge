@@ -99,10 +99,12 @@ for the full date and time of the last poll.
 
 ## System view
 
-The **System view** button (also in the sidebar, and on a phone in the **More** sheet) opens a picture of the site over the
-dashboard: the grid, the aGate, the home, the batteries and each solar input, with live
-values and flows. Hover over an object for a sentence; click it for details.
-**Standard dashboard ✕**, Esc or Back closes it.
+The **System view** button (also in the sidebar, and on a phone in the **More** sheet) opens the
+System view page: a picture of the site with the grid, the aGate, the home, the batteries and each
+solar input, with live values and flows. Hover over an object for a sentence; click it for details.
+It is a page like the others, between the top bar and (on a phone) the bottom bar; any other tab
+leaves it. **Full screen** makes it cover the whole window, the bars included; **Exit full
+screen** or Esc returns to the page. An old link ending in `#system` opens the page.
 
 **Options ▾** holds **−**, **Fit** and **+** (zoom), **Customise diagram**, and what to show:
 **Voltage & frequency**, **Today's energy**, **Power on wires**, **Alarms**, **Smart
