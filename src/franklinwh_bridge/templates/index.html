@@ -206,6 +206,12 @@
           {% include "tabs/dashboard.html" %}
         </div>
 
+        <!-- System view page (#596): drawn inline by franklinwh-system-view 0.6 (as the
+             DC bridge, its #1084), not an overlay. Its Full screen button covers the window. -->
+        <div x-show="$store.app.activeTab === 'systemview'" x-cloak>
+          <div id="system-view-page" data-testid="system-view-page" class="system-view-page"></div>
+        </div>
+
         <!-- Schedule Tab -->
         <div x-show="$store.app.activeTab === 'schedule'" x-cloak>
           {% include "tabs/schedule.html" %}
@@ -541,7 +547,8 @@
 {% include "partials/setup_wizard.html" %}
 {% include "partials/all_gateways_modal.html" %}
 {% include "partials/customise.html" %}
-<script>FWHSystemView.mount({endpoint: "api/system", below: "header", above: "nav[data-testid=bottom-nav]",
+<script>FWHSystemView.mount({endpoint: "api/system", container: "#system-view-page",
+  below: "header", above: "nav[data-testid=bottom-nav]",
   gatewayChips: false,
   gateway: () => window.Alpine && Alpine.store("app").activeGateway,
   onGateway: (id) => { const s = Alpine.store("app"); if (id !== s.activeGateway) s.setGateway(id); }});</script>
@@ -561,6 +568,37 @@ document.addEventListener("alpine:initialized", () => Alpine.effect(() => {
   const id = Alpine.store("app").activeGateway;
   if (id) FWHSystemView.showGateway(id);
 }));
+
+// System view is a page (#596): it opens and closes with its tab. In inline mode the
+// package leaves the URL and "Start on" to the host, so an old #system link and the
+// Options → "Start on System view" box open the page here.
+document.addEventListener("alpine:initialized", () => {
+  const app = Alpine.store("app");
+  // The page fills the space from where it starts (below the top bar and any banner)
+  // to the bottom of the window, less <main>'s padding (which holds the phone's bottom bar).
+  const page = document.getElementById("system-view-page");
+  const main = page && page.closest("main");
+  const fit = () => {
+    if (!page || app.activeTab !== "systemview") return;
+    const pad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0;
+    page.style.height = Math.max(320, window.innerHeight - page.getBoundingClientRect().top - pad) + "px";
+  };
+  window.addEventListener("resize", fit);
+  Alpine.effect(() => {
+    if (app.activeTab === "systemview") {
+      FWHSystemView.open();
+      // After Alpine has shown this page and hidden the last one, so its top is final.
+      Alpine.nextTick(() => requestAnimationFrame(() => { fit(); window.dispatchEvent(new Event("resize")); }));
+    } else FWHSystemView.close();
+  });
+  let start = false;
+  try { start = localStorage.getItem("fwh-system-view:start") === "1"; } catch (e) { /* private mode */ }
+  const asked = new URL(location.href).searchParams.get("tab");
+  if (location.hash === "#system" || (start && !asked)) {
+    if (location.hash === "#system") history.replaceState(null, "", location.pathname + location.search);
+    app.setTab("systemview");
+  }
+});
 </script>
 </body>
 </html>
