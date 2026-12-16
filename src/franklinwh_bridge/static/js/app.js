@@ -184,6 +184,7 @@ const GUIDE_PAGES = {
   dashboard: 'user/ui/dashboard/', explorer: 'user/ui/sunspec-explorer/', logs: 'user/ui/logs/',
   sequencer: 'user/ui/sequencer/', schedule: 'user/scheduler/', ha_entities: 'user/ui/home-assistant-page/',
   energy_costs: 'user/ui/energy-costs/', settings: 'user/ui/settings-admin/',
+  systemview: 'user/ui/top-bar/',
 };
 
 /** SunSpec Explorer sub-tabs (?tab=explorer&section=…). */
@@ -615,7 +616,7 @@ document.addEventListener('alpine:init', () => {
      *  which also holds Guide and Support info. */
     get barTabs() { return this.navTabs.slice(0, Math.max(4, Math.floor(this.viewW / 64)) - 1); },
     get moreTabs() { return this.navTabs.slice(this.barTabs.length); },
-    get moreActive() { return this.moreTabs.some(t => t.key === this.activeTab); },
+    get moreActive() { return this.activeTab === 'systemview' || this.moreTabs.some(t => t.key === this.activeTab); },
     get guideUrl() { return DOCS_URL + (GUIDE_PAGES[this.activeTab] || ''); },
     goTab(key) { this.moreOpen = false; this.setTab(key); },
     openSupportInfo() {
