@@ -137,6 +137,11 @@
             class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide
                    bg-amber-500/20 text-amber-400 border border-amber-500/40 animate-pulse"
             :title="$store.app.forcedDispatch + ' — user-commanded dispatch active'">Forced</span>
+      <!-- A 17000 dispatch from another controller (#590): same badge, says whose. -->
+      <span x-show="!$store.app.forcedDispatch && $store.app.externalForce17" x-cloak data-testid="topbar-force-17000"
+            class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide
+                   bg-amber-500/20 text-amber-400 border border-amber-500/40 animate-pulse"
+            :title="$store.app.externalForce17 + ' — sent by another controller, not this bridge'">Forced</span>
     </div>
   </div>
 
