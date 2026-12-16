@@ -13,6 +13,12 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Fixed
+- **The running version is easy to find on a phone (#595).** The **More** sheet now ends with
+  `FranklinWH Modbus Bridge v<version>`, in the same place as the Direct Connect bridge (its #326). Until now the
+  only place was the sidebar footer, at the bottom of the phone's drawer in 10 px grey; it is now a little larger and
+  brighter there too. Checked at phone width (390 px) with `tools/console_gate.py` passing.
+
 ### Documentation
 - **Installing → Docker → "Pull the image by hand (no Compose)"** (owner, 2026-12-15). How to run a chosen release's
   standalone image with `docker pull` / `docker run`, without cloning the repository or using Compose, mainly for

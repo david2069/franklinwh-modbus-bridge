@@ -220,7 +220,8 @@
       Unofficial &middot; not affiliated with FranklinWH
     </div>
     <div x-show="!$store.app.sidebarCollapsed" x-transition.opacity.duration.200ms
-         class="text-[10px] text-slate-500 font-mono text-center"
+         class="text-[11px] text-slate-400 font-mono text-center"
+         title="The version of the bridge that is running"
          x-text="'v' + $store.app.version"></div>
     <button x-show="!$store.app.sidebarCollapsed"
             @click="$store.app.sidebarCollapsed = true"
