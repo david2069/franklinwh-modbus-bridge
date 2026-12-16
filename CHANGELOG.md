@@ -14,6 +14,16 @@ lands, not backfilled later.
 ## [Unreleased]
 
 ### Changed
+- **Modbus library (`franklinwh-modbus`) updated from 0.20.0 to 0.20.1** (`pyproject.toml`, `requirements.txt`, both
+  Dockerfiles' `FWM_REF`). Its only change is library #201: `connect()` now opens one TCP connection to the aGate
+  instead of three (the SunSpec scan runs on the shared socket), and `disconnect()` opens none instead of one. On an
+  aGate that serves one client at a time, every start and reconnect now takes one session, not three.
+  - The bridge's patches still apply: the base-0 swap (#308) still sets the scan order, since 0.20.1 reorders
+    `base_addr_list` only for a non-zero base, and the socket-close, reconnect-notice and refused-serial wrappers still
+    wrap `connect`/`disconnect`/`reconnect`.
+  - Checked against the gateway emulator (V12R02B65D00 profile): a bridge start opened **2** TCP connections
+    (7 with 0.20.0, the same 7 the reference aGate showed in #592's G2); all 17 models read, the scan still binds base
+    0 (catalog hash unchanged), the gateway polls and reconnects through **Restart** with no errors.
 - **System view is a page, not an overlay (#596)**, as the Direct Connect bridge (its #1084). The top bar, sidebar and
   the phone's **More** sheet open it as a page under the Dashboard (`?tab=systemview`). It fills the space between
   the top bar and the bottom bar, and other tabs leave it. The ✕ button becomes **Full screen**, which covers the
