@@ -60,6 +60,12 @@
           <span>Support</span>
         </button>
       </div>
+      <!-- The running version (#595): on a phone the sidebar footer, its only other
+           place, is at the bottom of the drawer. Same spot as the DC bridge (its #326). -->
+      <div data-testid="more-version" x-show="$store.app.version"
+           class="mt-3 text-center text-[11px] text-slate-400 font-mono truncate"
+           title="The version of the bridge that is running. After an update, reload the page if it still shows the old one."
+           x-text="'FranklinWH Modbus Bridge v' + $store.app.version"></div>
     </div>
 
     <!-- Bottom tab bar -->

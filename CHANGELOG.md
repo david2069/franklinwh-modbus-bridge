@@ -24,6 +24,11 @@ lands, not backfilled later.
   - Checked against the gateway emulator (V12R02B65D00 profile): a bridge start opened **2** TCP connections
     (7 with 0.20.0, the same 7 the reference aGate showed in #592's G2); all 17 models read, the scan still binds base
     0 (catalog hash unchanged), the gateway polls and reconnects through **Restart** with no errors.
+### Fixed
+- **The running version is easy to find on a phone (#595).** The **More** sheet now ends with
+  `FranklinWH Modbus Bridge v<version>`, in the same place as the Direct Connect bridge (its #326). Until now the
+  only place was the sidebar footer, at the bottom of the phone's drawer in 10 px grey; it is now a little larger and
+  brighter there too. Checked at phone width (390 px) with `tools/console_gate.py` passing.
 
 ### Documentation
 - **Installing → Docker → "Pull the image by hand (no Compose)"** (owner, 2026-12-15). How to run a chosen release's
