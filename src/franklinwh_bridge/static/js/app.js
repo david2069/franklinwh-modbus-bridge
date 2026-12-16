@@ -1260,6 +1260,14 @@ document.addEventListener('alpine:init', () => {
       return this.hasActiveCommand ? this.points.battery_command_state : null;
     },
 
+    /** A battery dispatch through the 17000 extension registers, which this bridge
+     *  never sends (#590): "Force Charge (Modbus extensions) · 1000 W · target 80%",
+     *  or null. It leaves M704 at 0, so wsetEnabled doesn't show it. */
+    get externalForce17() {
+      const k = this.points.dispatch_kind;
+      return (k === '17000' || k === 'both') ? (this.points.dispatch17_label || 'Force (Modbus extensions)') : null;
+    },
+
     get wsetEnabled() {
       return this.points.wset_enabled ?? null;
     },

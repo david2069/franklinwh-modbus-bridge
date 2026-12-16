@@ -43,6 +43,7 @@ import aiosqlite
 
 from franklinwh_bridge.gateway import link_stats
 from franklinwh_bridge.gateway.battery_rating import BatteryRating
+from franklinwh_bridge.modbus.dispatch_label import force_17000_label
 from franklinwh_bridge.store import alerts as alert_store
 from franklinwh_bridge.store import dispatch_outcomes, modbus_audit
 from franklinwh_bridge.store.db import log_control_event, save_control_state
@@ -323,6 +324,7 @@ class CommandHandler:
         self._sent_w: float | None = None
         self._last_change_ts: float = 0.0
         self._external: dict | None = None
+        self._external17: dict | None = None  # a 17000 dispatch not sent by us (#590)
         self._external_change: bool = False
 
     @property
@@ -818,6 +820,7 @@ class CommandHandler:
             await self.rating.observe(pts, getattr(sample, "ts", None))
         except Exception:
             logger.exception("Battery rating update failed")
+        await self._observe_17000(pts, float(getattr(sample, "ts", 0) or 0))
         ena, pct = pts.get("wset_enabled"), pts.get("wset_pct")
         ts = float(getattr(sample, "ts", 0) or 0)
         if ena is None or ts - self._last_change_ts < self.EXTERNAL_SETTLE_S:
@@ -870,6 +873,45 @@ class CommandHandler:
                     detail=f"{setpoint} ({sent})", hw_state=hw, by="external")
             elif not changed:
                 self._external_change = False
+
+    async def _observe_17000(self, pts: dict, ts: float) -> None:
+        """Notice a battery dispatch sent through the 17000 extension registers (#590).
+
+        Such a dispatch leaves M704 at 0, so the WSet checks above never see it.
+        The poller asks the library's ``dispatch_source()``; this bridge sends no
+        17000 commands, so any 17000 dispatch is someone else's (DC bridge, a
+        VPP, another tool). Logged and notified like an external M704 dispatch.
+        """
+        kind = pts.get("dispatch_kind")
+        if kind is None and "dispatch_kind" not in pts:
+            return  # not asked yet
+        on = kind in ("17000", "both")
+        if on and self._external17 is None:
+            label = pts.get("dispatch17_label") or force_17000_label(pts)
+            self._external17 = {"since": ts, "label": label}
+            hw = {k: pts.get(k) for k in ("disp17_enabled", "disp17_mode_name", "disp17_w",
+                                          "disp17_target_soc_pct", "disp17_timeout_s")}
+            logger.warning(
+                "Gateway %s: battery dispatch through the Modbus extensions (17000) "
+                "that this bridge did not send: %s (battery %s W)",
+                self._gateway_id, label, pts.get("battery_power_w"))
+            await self._log_event(
+                "external_dispatch_started", power_w=int(abs(pts.get("battery_power_w") or 0)),
+                detail=f"{label} — not sent by this bridge", hw_state=hw, by="external")
+            self._tell_dispatch("dispatch_start", {
+                "source": "external, Modbus extensions (17000): another tool, a VPP or the cloud",
+                "metrics": f"{label}, battery {pts.get('battery_power_w')} W"})
+        elif self._external17 is not None and kind in (None, "sunspec"):
+            # 17022 read back 0. 'unknown' (17000 unreadable) ends nothing.
+            dur = ts - self._external17["since"]
+            logger.info("Gateway %s: Modbus extensions (17000) dispatch ended after %.0fs",
+                        self._gateway_id, dur)
+            await self._log_event(
+                "external_dispatch_ended", detail=f"{self._external17['label']}, after {dur:.0f}s",
+                by="external")
+            self._tell_dispatch("dispatch_end", {
+                "detail": f"external, Modbus extensions, after {_dur_text(dur)}"})
+            self._external17 = None
 
     async def _dispatch_failed(
         self, display_action: str, watts: int, msg: str, hw: dict | None, prev_active: bool,

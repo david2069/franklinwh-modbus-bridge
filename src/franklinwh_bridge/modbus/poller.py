@@ -15,6 +15,7 @@ from franklinwh_modbus import EXTENSION_REGISTRY
 
 from franklinwh_bridge import workers
 from franklinwh_bridge.gateway import link_stats
+from franklinwh_bridge.modbus.dispatch_label import force_17000_label
 from franklinwh_bridge.modbus.home_load import STANDARD, HomeLoadSelector
 from franklinwh_bridge.modbus.register_watch import RegisterWatch
 from franklinwh_bridge.modbus.reserves import ActiveReserveReader
@@ -174,6 +175,11 @@ class ModbusPoller:
         self._ac_type: int = 0  # 0=Single, 1=Split, 2=Three-Phase
         self._battery_port_count: int = 1  # M714 NPrt (1 = single battery)
         self._vendor_read_failing = False  # logged once per run of failures (#426)
+        # Battery dispatch source (#590): when it was last asked, whether a 17000
+        # dispatch was on then, and that answer's points.
+        self._disp_checked_at = float("-inf")
+        self._disp17_on = False
+        self._disp_points: dict[str, Any] = {}
         self._ever_connected = False  # a later connect counts as a reconnect
         self._last_good_ext: dict[str, int | float] = {}  # previous good extension values
         self._ext_seen = False  # the 15500-15509 block has arrived at least once
@@ -849,7 +855,68 @@ class ModbusPoller:
         # Raw vendor extension register reads via pymodbus
         self._read_vendor_registers(points)
 
+        # Which path is forcing the battery: Model 704 or the 17000 block (#590)
+        self._read_dispatch_source(points)
+
         return points
+
+    #: Ask the library for the dispatch source at least this often (#590).
+    DISPATCH_CHECK_S = 60.0
+    #: 15016 reads 6 while the battery is dispatched (inferred, one site, 2026-12-14).
+    STATUS_DISPATCHING = 6
+
+    def _read_dispatch_source(self, points: dict[str, Any]) -> None:
+        """Add ``dispatch_kind`` and the active dispatch's details to ``points`` (#590).
+
+        A 17000-register dispatch leaves M704 at 0, so the WSet checks miss it.
+        The library's ``dispatch_source()`` (the helper the DC bridge also uses)
+        reads M704, 17022-17027 and 15016 and says which path is on. It costs
+        three requests, so it is asked only when it can matter on this
+        one-client device:
+
+        - 15016 (already read this poll) shows a dispatch;
+        - a 17000 dispatch was on at the last ask, so its end is seen promptly;
+        - M704 WSetEna is on (a SunSpec dispatch, to tell it from "both");
+        - otherwise once a minute, in case another firmware doesn't set 15016.
+
+        Between asks the last answer stands. Read-only.
+        """
+        fn = getattr(self._controller, "dispatch_source", None)
+        if fn is None:
+            return
+        now = time.monotonic()
+        m704 = self._controller.get_model(704)
+        wset_ena = getattr(getattr(m704, "WSetEna", None), "value", None) if m704 else None
+        due = (points.get("vreg_15016") == self.STATUS_DISPATCHING
+               or self._disp17_on
+               or wset_ena == 1
+               or now - self._disp_checked_at >= self.DISPATCH_CHECK_S)
+        if due:
+            try:
+                r = self._tracked(fn, "vreg_read", "dispatch_source", check=False)
+            except Exception as exc:
+                logger.debug("Gateway %s: dispatch source read failed: %s", self._gateway_id, exc)
+                r = None
+            if isinstance(r, dict):
+                self._disp_checked_at = now
+                d17 = r.get("17000") or {}
+                kind = r.get("kind")
+                self._disp17_on = kind in ("17000", "both")
+                self._disp_points = {
+                    # 'sunspec' | '17000' | 'both' | 'unknown' | None (none on)
+                    "dispatch_kind": kind,
+                    "dispatch_mode": r.get("mode"),  # 'charge' | 'discharge' | None
+                    "dispatch_w": r.get("w"),
+                    "dispatch_target_soc_pct": r.get("target_soc_pct"),
+                    "disp17_enabled": d17.get("enabled"),
+                    "disp17_mode_name": d17.get("mode_name"),
+                    "disp17_w": d17.get("w"),
+                    "disp17_target_soc_pct": d17.get("target_soc_pct"),
+                    "disp17_timeout_s": d17.get("timeout_s"),
+                }
+                self._disp_points["dispatch17_label"] = (
+                    force_17000_label(self._disp_points) if self._disp17_on else None)
+        points.update(self._disp_points)
 
     def _tracked(self, fn: Callable[[], Any], kind: str, path: str,
                  check: bool = True) -> Any:

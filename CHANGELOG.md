@@ -13,6 +13,29 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Added
+- **A battery dispatch through the 17000 extension registers is shown and notified (#590).** Such a dispatch (the DC
+  bridge's "Modbus extensions" path, a VPP, another tool) leaves Model 704 at 0, so the bridge used to miss it: no
+  Force state, no log, no notification. The poller now asks franklinwh-modbus's `dispatch_source()`, the shared
+  helper the DC bridge also uses, and:
+  - shows **FORCED** in the top bar, and an **Other:** row under Battery control with the dispatch in the FORCE
+    pattern, e.g. *Force Charge (Modbus extensions) · 1000 W · target 80%*. Each says it was sent by another
+    controller; this bridge can't release it;
+  - logs `external_dispatch_started` / `external_dispatch_ended` and sends the **Battery dispatch started / ended**
+    notifications ("external, Modbus extensions (17000): another tool, a VPP or the cloud");
+  - adds the points `dispatch_kind` (`sunspec` / `17000` / `both` / `unknown` / none), `dispatch_mode`,
+    `dispatch_w`, `dispatch_target_soc_pct`, `disp17_*` and `dispatch17_label`.
+
+  The helper costs three requests, so on this one-client device it is asked only when 15016 (read every poll
+  already) shows a dispatch, while a 17000 dispatch is on (to see its end), while M704 WSetEna is on, and otherwise
+  once a minute; between asks the last answer stands. Read-only: nothing is written. 15016 = 6 and 17022 are
+  one-site readings (V12R02B65D00, 2026-12-14), hence the once-a-minute fallback.
+  Checked against the gateway emulator (V12R02B65D00):
+  - a 17000 Force Charge written to 17022–17027 showed the badge, the row and the label, and logged and notified
+    the start;
+  - a Force Discharge that ran out its 60 s device timeout logged and notified the end;
+  - no errors, and `tools/console_gate.py` passes.
+
 ### Documentation
 - **Installing → Docker → "Pull the image by hand (no Compose)"** (owner, 2026-12-15). How to run a chosen release's
   standalone image with `docker pull` / `docker run`, without cloning the repository or using Compose, mainly for
