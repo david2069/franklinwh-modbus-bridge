@@ -35,6 +35,13 @@ theme:
 plugins:
   - search
 
+# One page per release, built from CHANGELOG.md at each build (adds the Changelog tab).
+hooks:
+  - tools/mkdocs_changelog_hook.py
+
+extra_css:
+  - stylesheets/pills.css
+
 markdown_extensions:
   - admonition
   - pymdownx.details

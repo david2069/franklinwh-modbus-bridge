@@ -5,6 +5,8 @@ on:
     paths:
       - 'docs/**'
       - 'mkdocs.yml'
+      - 'CHANGELOG.md'
+      - 'tools/mkdocs_changelog_hook.py'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
