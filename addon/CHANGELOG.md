@@ -7,6 +7,25 @@ The developer changelog, with every change in detail, is
 [CHANGELOG.md](https://github.com/david2069/franklinwh-modbus-bridge/blob/main/CHANGELOG.md)
 in the repository.
 
+## 0.2.80 — 2026-12-17
+
+### Added
+- **A battery charge or discharge sent through the FranklinWH "Modbus extensions" registers (17000) is now
+  seen.** Another controller can send one this way, for example the Direct Connect bridge, a VPP or another
+  tool, and this bridge used to miss it. It now shows **FORCED** in the top bar and an **Other:** row under
+  Battery control, e.g. *Force Charge (Modbus extensions) · 1000 W · target 80%*. It also logs the start and
+  end and sends the **Battery dispatch started / ended** notifications. This bridge only watches it: it can't
+  release a dispatch it didn't send. Checked on a real aGate: start seen 13 s after it began, end 4 s after.
+
+### Changed
+- **System view is a page, not an overlay**, as in the Direct Connect bridge. It opens from the top bar, the
+  sidebar or the phone's **More** sheet, and has a **Full screen** button (Esc to leave).
+- **Fewer connections to the aGate.** The Modbus library update (0.20.1) opens one connection when the bridge
+  connects instead of three. On a real aGate, an hour's run opened 2 connections in all, against 7 at start before.
+
+### Fixed
+- **The running version is easy to find on a phone**: it's now at the bottom of the **More** sheet.
+
 ## 0.2.79 — 2026-12-15
 
 ### Fixed

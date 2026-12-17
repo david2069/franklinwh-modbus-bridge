@@ -13,6 +13,8 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+## [0.2.80] — 2026-12-17
+
 ### Added
 - **A battery dispatch through the 17000 extension registers is shown and notified (#590).** Such a dispatch (the DC
   bridge's "Modbus extensions" path, a VPP, another tool) leaves Model 704 at 0, so the bridge used to miss it: no
@@ -65,6 +67,8 @@ lands, not backfilled later.
   `FranklinWH Modbus Bridge v<version>`, in the same place as the Direct Connect bridge (its #326). Until now the
   only place was the sidebar footer, at the bottom of the phone's drawer in 10 px grey; it is now a little larger and
   brighter there too. Checked at phone width (390 px) with `tools/console_gate.py` passing.
+- **Test only (#601):** `test_system_view` still expected the overlay's `FWHSystemView.open()` in the navs after #596
+  made System view a page. It now checks the inline mount and the `systemview` tab instead.
 
 ### Documentation
 - **Installing → Docker → "Pull the image by hand (no Compose)"** (owner, 2026-12-15). How to run a chosen release's
