@@ -1,0 +1,28 @@
+/* Kind pills on the changelog pages: Breaking, Added, Changed, Fixed, Removed. The same
+   colours as the Direct Connect bridge docs. Written by tools/mkdocs_changelog_hook.py. */
+.fwh-pill {
+  display: inline-block;
+  padding: 0.05em 0.6em;
+  margin-right: 0.3em;
+  border-radius: 1em;
+  border: 1px solid transparent;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.fwh-pill--breaking { background: #fde8e8; color: #b42318; border-color: #f5b5b0; }
+.fwh-pill--added    { background: #e6f6ea; color: #1a7f37; border-color: #a6dcb4; }
+.fwh-pill--changed  { background: #e7f0fd; color: #0b5cc9; border-color: #a8c8f5; }
+.fwh-pill--fixed    { background: #fdf3dc; color: #8a5a00; border-color: #f0d08a; }
+.fwh-pill--removed  { background: #eef0f2; color: #57606a; border-color: #c9ced4; }
+.fwh-pill--version  { background: transparent; color: #57606a; border-color: #c9ced4;
+                      font-family: var(--md-code-font-family, monospace); font-weight: 500; }
+
+[data-md-color-scheme="slate"] .fwh-pill--breaking { background: #4a1b1b; color: #ffb4ab; border-color: #8c2f2a; }
+[data-md-color-scheme="slate"] .fwh-pill--added    { background: #12351f; color: #7ee2a0; border-color: #2a6b3e; }
+[data-md-color-scheme="slate"] .fwh-pill--changed  { background: #132c4f; color: #9cc4ff; border-color: #2c5a99; }
+[data-md-color-scheme="slate"] .fwh-pill--fixed    { background: #3d2e0a; color: #f5c95c; border-color: #7a5a14; }
+[data-md-color-scheme="slate"] .fwh-pill--removed  { background: #2b2f35; color: #b8c0c9; border-color: #4a515a; }
+[data-md-color-scheme="slate"] .fwh-pill--version  { color: #b8c0c9; border-color: #4a515a; }

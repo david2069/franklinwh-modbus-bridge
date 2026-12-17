@@ -13,6 +13,17 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Documentation
+- **A changelog page for every release on the docs site** (owner, 2026-12-17), as the Direct Connect bridge has:
+  `https://david2069.github.io/franklinwh-modbus-bridge/changelog/<version>/`, plus a **Changelog** tab listing every
+  release with its counts per kind. Each page shows the version and date, a line per headline change with a kind
+  pill (Added, Changed, Fixed, Breaking, Removed), then the full notes.
+  - The pages are built from this file at each docs build by an MkDocs hook (`tools/mkdocs_changelog_hook.py`), so
+    nothing is copied and a release needs no extra step. Merging a release PR redeploys the docs.
+  - A paragraph written between a release's heading and its first `###` becomes the page's summary (and, as
+    before, part of the GitHub Release notes).
+  - `mkdocs build --strict` passes; checked at 1366 px and 390 px.
+
 ## [0.2.80] — 2026-12-17
 
 ### Added
