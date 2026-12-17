@@ -46,9 +46,15 @@ def gateway_is_unconfigured(row: dict[str, Any] | None) -> bool:
 #: because it is also what backup manifests are stamped with and what restore
 #: compares against — a value that silently follows the code would let a backup
 #: claim whatever schema happened to be loaded when it was written.
-CURRENT_SCHEMA_VERSION = 72
+CURRENT_SCHEMA_VERSION = 73
 
 MIGRATIONS: dict[int, str] = {
+    73: """
+    -- A closed billing period whose figures are impossible (#581): the reason, or ''.
+    -- Kept for the record, left out of totals and charts. Added by
+    -- MIGRATION_COLUMNS[73] (safe to re-apply).
+    SELECT 1;
+    """,
     72: """
     -- A gateway's Modbus client paused until a time (#554): pause_until (epoch s),
     -- pause_reason, pause_by. Added by MIGRATION_COLUMNS[72] (safe to re-apply).
@@ -1364,6 +1370,7 @@ MIGRATION_COLUMNS: dict[int, list[tuple[str, str, str]]] = {
     71: [("gateways", "apower_count", "INTEGER NOT NULL DEFAULT 1")],
     72: [("gateways", "pause_until", "REAL"), ("gateways", "pause_reason", "TEXT"),
          ("gateways", "pause_by", "TEXT")],
+    73: [("billing_periods", "unreliable", "TEXT NOT NULL DEFAULT ''")],
 }
 
 
@@ -2225,6 +2232,8 @@ _BILLING_PERIOD_FIELDS = (
     "energy_cost", "energy_credit",
     # How the energy was priced + what had no price (migration 59, #89).
     "pricing_kind", "pricing_label", "unpriced_import_kwh", "unpriced_export_kwh",
+    # Why the figures can't be right, or '' (migration 73, #581).
+    "unreliable",
 )
 
 
@@ -2324,6 +2333,7 @@ async def insert_billing_period(db: aiosqlite.Connection, record: dict) -> None:
     # then renders as "0" where a retailer name belongs.
     text_defaults = {
         "retailer": "", "network": "", "pricing_kind": "static", "pricing_label": "",
+        "unreliable": "",
     }
     defaults: dict = {"service_id": None, "plan_version": 1, **text_defaults}
     await db.execute(
@@ -2331,6 +2341,15 @@ async def insert_billing_period(db: aiosqlite.Connection, record: dict) -> None:
         "ON CONFLICT(gateway_id, period_start) DO NOTHING",
         tuple(record.get(f, defaults.get(f, 0)) for f in _BILLING_PERIOD_FIELDS),
     )
+    await db.commit()
+
+
+async def mark_billing_period_unreliable(
+    db: aiosqlite.Connection, period_id: int, reason: str
+) -> None:
+    """Flag one closed billing period as not reliable, with the reason (#581).
+    Its figures stay as recorded; the reporting views leave it out."""
+    await db.execute("UPDATE billing_periods SET unreliable = ? WHERE id = ?", (reason, period_id))
     await db.commit()
 
 

@@ -139,6 +139,18 @@ function energyCostsTab() {
       return Number(this.pricing.unpriced_import_kwh || 0)
         + Number(this.pricing.unpriced_export_kwh || 0);
     },
+    /** #581: this period's totals reset because they were impossible. */
+    get repairs() { return this.overview?.repairs || []; },
+    repairText(r) {
+      const what = { import: 'Import', export: 'Export', priced: 'Priced-energy' }[r.group] || r.group;
+      return `${what} totals restarted ${bridgeTime.dayMon(r.ts * 1000)}: an impossible aGate reading (#581)`;
+    },
+    /** A closed period whose figures can't be right (#581): kept, never counted. */
+    isUnreliable(p) { return !!(p && p.unreliable); },
+    /** Money / kWh for a history cell; a not-reliable period shows a dash. */
+    pd(p, v) { return this.isUnreliable(p) ? '—' : this.dollars(v); },
+    pk(p, v, n = 1) { return this.isUnreliable(p) ? '—' : Number(v || 0).toFixed(n); },
+    get reliableHistory() { return this.history.filter((p) => !this.isUnreliable(p)); },
     periodUnpriced(p) {
       return Number(p.unpriced_import_kwh || 0) + Number(p.unpriced_export_kwh || 0);
     },
@@ -182,9 +194,13 @@ function energyCostsTab() {
       // Totals per plan, so "what did AGL cost me" is answerable without
       // adding up rows by eye.
       for (const g of out) {
-        g.net = g.periods.reduce((t, p) => t + Number(p.net_total || 0), 0);
-        g.energy = g.periods.reduce((t, p) => t + Number(p.energy_cost || 0), 0);
-        g.credit = g.periods.reduce(
+        // A not-reliable period (#581) is left out: one corrupted reading must
+        // not turn a plan's total into quadrillions.
+        const ok = g.periods.filter((p) => !this.isUnreliable(p));
+        g.unreliable = g.periods.length - ok.length;
+        g.net = ok.reduce((t, p) => t + Number(p.net_total || 0), 0);
+        g.energy = ok.reduce((t, p) => t + Number(p.energy_cost || 0), 0);
+        g.credit = ok.reduce(
           (t, p) => t + Number(p.energy_credit || 0) + Number(p.reward_credit || 0), 0);
       }
       return out;
@@ -200,11 +216,12 @@ function energyCostsTab() {
     get historyChrono() { return [...this.history].reverse(); },
     /** Largest absolute net across history, for bar scaling (min 1 to avoid /0). */
     get maxAbsNet() {
-      return Math.max(1, ...this.history.map((p) => Math.abs(p.net_total || 0)));
+      return Math.max(1, ...this.reliableHistory.map((p) => Math.abs(p.net_total || 0)));
     },
     /** Bar height as a percentage of ONE HALF of the plot, since bars grow from
      *  a centred zero line: cost upward, credit downward. The caller halves it. */
     barPct(p) {
+      if (this.isUnreliable(p)) return 0;
       return Math.max(4, (Math.abs(p.net_total || 0) / this.maxAbsNet) * 100);
     },
     fmtDate(ts) {

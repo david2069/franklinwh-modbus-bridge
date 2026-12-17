@@ -130,6 +130,9 @@ async def tariff_overview(request: Request, gateway: str | None = None):
         "unpriced_import_kwh": points.get("energy_unpriced_import_kwh"),
         "unpriced_export_kwh": points.get("energy_unpriced_export_kwh"),
     }
+    # #581: this period's totals that were reset because they were impossible.
+    tracker = getattr(request.app.state, "demand_tracker", None)
+    repairs = tracker.repairs if tracker is not None else []
 
     return {
         "gateway": gateway,
@@ -143,6 +146,7 @@ async def tariff_overview(request: Request, gateway: str | None = None):
         "period": period,
         "live": live,
         "linked": linked,
+        "repairs": repairs,
     }
 
 
@@ -153,6 +157,8 @@ _HISTORY_COLS = (
     "charge_cost", "fixed_charges", "net_total",
     # Appended (migration 59, #89): how the energy was priced, and what wasn't.
     "pricing_kind", "pricing_label", "unpriced_import_kwh", "unpriced_export_kwh",
+    # Appended (migration 73, #581): why the figures can't be right, or empty.
+    "unreliable",
 )
 
 

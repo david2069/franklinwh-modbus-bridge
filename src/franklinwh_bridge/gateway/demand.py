@@ -22,6 +22,7 @@ from __future__ import annotations
 import calendar
 import json
 import logging
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
@@ -29,7 +30,9 @@ from typing import Any
 from franklinwh_bridge.gateway.scheduler_sensors import _in_window
 from franklinwh_bridge.store.db import (
     get_app_config,
+    get_billing_periods,
     insert_billing_period,
+    mark_billing_period_unreliable,
     set_app_config,
 )
 
@@ -43,6 +46,57 @@ _INTERVAL_MIN = 30  # NEM demand interval
 #: the live rate an hour later says nothing about when that energy flowed. Its
 #: kWh are still counted, as unpriced. The Local Bridge's "gaps > 1 h ignored".
 _DYNAMIC_MAX_SLICE_S = 3600
+
+# ── Impossible readings (#581) ───────────────────────────────
+#: The most power a home's grid connection could carry, with a wide margin:
+#: several times a three-phase 63 A service. A lifetime counter that climbs
+#: faster than this is a corrupted reading, not energy. A garbled frame once put
+#: 3.4 quadrillion kWh into a period's export total this way.
+MAX_GRID_W = 100_000.0
+#: Slack on top of that rate, for counter rounding (Wh).
+_STEP_SLACK_WH = 1000.0
+#: An impossible jump is accepted as the counter's new level (never counted as
+#: energy) once this many readings in a row agree with each other.
+_REBASE_AFTER = 3
+#: The most any energy price could be ($/kWh): bounds a stored money total.
+_MAX_RATE = 10.0
+#: Running totals that are energy (and their unit in Wh) or money, by direction.
+#: A total that is impossible for the time it covers is reset with its group.
+_REPAIR_GROUPS: dict[str, tuple[tuple[str, float | None], ...]] = {
+    "import": (("period_import_kwh", 1000.0), ("unpriced_import_kwh", 1000.0),
+               ("peak_kwh", 1000.0), ("cur_interval_kwh", 1000.0), ("import_cost", None)),
+    "export": (("bonus_export_wh", 1.0), ("charge_export_wh", 1.0),
+               ("unpriced_export_kwh", 1000.0), ("export_credit", None)),
+    "priced": (("live_priced_kwh", 1000.0), ("static_priced_kwh", 1000.0)),
+}
+#: Closed-period columns: energy (kWh) and money ($).
+_PERIOD_KWH_COLS = ("reward_kwh", "charge_kwh", "charge_net_kwh",
+                    "unpriced_import_kwh", "unpriced_export_kwh")
+_PERIOD_MONEY_COLS = ("demand_charge", "reward_credit", "charge_cost", "energy_cost",
+                      "energy_credit", "net_total")
+
+
+def max_energy_wh(seconds: float) -> float:
+    """The most energy the grid connection could move in ``seconds`` (Wh)."""
+    return MAX_GRID_W * max(0.0, seconds) / 3600.0 + _STEP_SLACK_WH
+
+
+def closed_period_problem(p: dict) -> str:
+    """Why a closed billing period's figures can't be right, or "" if they can."""
+    try:
+        seconds = float(p["period_end"]) - float(p["period_start"])
+    except (KeyError, TypeError, ValueError):
+        return ""
+    cap_kwh = max_energy_wh(seconds) / 1000.0
+    cap_money = cap_kwh * _MAX_RATE
+    bad = [f"{c} {float(p[c]):.6g} kWh" for c in _PERIOD_KWH_COLS
+           if isinstance(p.get(c), (int, float)) and abs(p[c]) > cap_kwh]
+    bad += [f"{c} ${float(p[c]):.6g}" for c in _PERIOD_MONEY_COLS
+            if isinstance(p.get(c), (int, float)) and abs(p[c]) > cap_money]
+    if not bad:
+        return ""
+    return (f"{', '.join(bad)}: more than the grid connection could carry in "
+            f"{seconds / 86400:.0f} days; a corrupted aGate reading (#581)")
 
 
 def _period_start(now: datetime, cycle_day: int) -> datetime:
@@ -121,6 +175,15 @@ class DemandTracker:
             "last_sample_ts": None,
             "live_priced_kwh": 0.0,
             "static_priced_kwh": 0.0,
+            # #581: when each counter's last accepted reading was taken, an
+            # impossible reading waiting to be confirmed as a new level
+            # ([value, ts, count]), and the totals reset this period because
+            # they were impossible ([{ts, group, reason}]).
+            "last_import_ts": None,
+            "last_export_ts": None,
+            "pending_import": None,
+            "pending_export": None,
+            "repairs": [],
         }
 
     async def load(self) -> None:
@@ -135,6 +198,122 @@ class DemandTracker:
             except (ValueError, TypeError):
                 return
             self._s.update({k: stored.get(k, v) for k, v in self._blank().items()})
+        if self.repair_running_totals(time.time()):
+            await self._persist()
+        await self.repair_closed_periods()
+
+    # ── #581: impossible readings and the totals they poisoned ──
+
+    def _guard(self, name: str, value: Any, ts: float) -> float | None:
+        """``value`` if it is a believable reading of the ``name`` counter, else None.
+
+        A rise faster than the grid connection could carry is refused and logged.
+        If the same new level keeps coming back (``_REBASE_AFTER`` readings that
+        agree), it becomes the counter's level, with nothing counted for the jump.
+        """
+        if not isinstance(value, (int, float)):
+            return None
+        value = float(value)
+        last = self._s.get(f"last_{name}_wh")
+        last_ts = self._s.get(f"last_{name}_ts") or self._s.get("last_sample_ts")
+        if last is None or value <= last or last_ts is None:
+            self._s[f"pending_{name}"] = None
+            return value
+        step = value - last
+        if step <= max_energy_wh(ts - last_ts):
+            self._s[f"pending_{name}"] = None
+            return value
+        pend = self._s.get(f"pending_{name}")
+        if pend and pend[0] <= value and value - pend[0] <= max_energy_wh(ts - pend[1]):
+            count = int(pend[2]) + 1
+        else:
+            count = 1
+        if count >= _REBASE_AFTER:
+            logger.error(
+                "Gateway %s: grid %s counter now reads %.0f kWh, %.0f kWh above its last "
+                "accepted reading; taken as its new level, with nothing counted for the "
+                "jump (#581)",
+                self._gw, name, value / 1000.0, step / 1000.0)
+            self._s[f"pending_{name}"] = None
+            self._s[f"last_{name}_wh"] = value
+            self._s[f"last_{name}_ts"] = ts
+            if name == "import":  # the open demand interval can't span the jump
+                self._s["interval_start"] = None
+                self._s["interval_start_import_wh"] = None
+                self._s["cur_interval_kwh"] = 0.0
+            return None
+        self._s[f"pending_{name}"] = [value, ts, count]
+        logger.error(
+            "Gateway %s: grid %s counter jumped %.0f kWh in %.0f s, more than the grid "
+            "connection could carry; reading ignored, not billed (#581)",
+            self._gw, name, step / 1000.0, ts - last_ts)
+        return None
+
+    def repair_running_totals(self, now_ts: float) -> bool:
+        """Reset this period's totals that are impossible for the time it has run.
+
+        Each direction (import, export) is reset as a group, so its money and
+        energy stay consistent; the reset is logged and kept in ``repairs`` for
+        the Energy Costs tab. Returns True if anything was reset.
+        """
+        ps = self._s.get("period_start")
+        if ps is None:
+            return False
+        cap_wh = max_energy_wh(now_ts - ps)
+        cap_money = cap_wh / 1000.0 * _MAX_RATE
+        changed = False
+        for group, fields in _REPAIR_GROUPS.items():
+            bad = []
+            for key, wh_per_unit in fields:
+                v = self._s.get(key)
+                if not isinstance(v, (int, float)):
+                    continue
+                limit = cap_money if wh_per_unit is None else cap_wh / wh_per_unit
+                if abs(v) > limit:
+                    bad.append(f"{key}={v:.6g}")
+            if not bad:
+                continue
+            for key, _unit in fields:
+                self._s[key] = 0.0
+            reason = (f"{', '.join(bad)}: more than the grid connection could carry since "
+                      f"the period began; this period's {group} totals restart from here")
+            self._s.setdefault("repairs", []).append(
+                {"ts": now_ts, "group": group, "reason": reason})
+            logger.error("Gateway %s: billing %s totals reset (#581): %s",
+                         self._gw, group, reason)
+            changed = True
+        return changed
+
+    async def repair_closed_periods(self) -> int:
+        """Mark closed periods whose totals are impossible as not reliable.
+
+        Their figures can't be rebuilt (a period's cost depends on when each kWh
+        flowed), so they are kept for the record, flagged with the reason, and
+        left out of totals and charts. Returns how many were marked.
+        """
+        if self._db is None:
+            return 0
+        try:
+            rows = await get_billing_periods(self._db, self._gw, 240)
+        except Exception as exc:  # pragma: no cover - reporting must not break tracking
+            logger.debug("billing-period repair read failed: %s", exc)
+            return 0
+        marked = 0
+        for p in rows:
+            if p.get("unreliable"):
+                continue
+            reason = closed_period_problem(p)
+            if reason:
+                await mark_billing_period_unreliable(self._db, p["id"], reason)
+                logger.error("Gateway %s: billing period %s marked not reliable (#581): %s",
+                             self._gw, datetime.fromtimestamp(p["period_start"]).date(), reason)
+                marked += 1
+        return marked
+
+    @property
+    def repairs(self) -> list[dict]:
+        """Totals reset this period because they were impossible (#581)."""
+        return list(self._s.get("repairs") or [])
 
     def _cycle_day(self) -> int:
         cfg = self._billing.demand_config() or self._billing.bonus_config() or {}
@@ -162,6 +341,11 @@ class DemandTracker:
                 await self._snapshot_closing_period(old_ps, ps)
             self._s.update(self._blank())
             self._s["period_start"] = ps.timestamp()
+
+        # #581: a reading faster than the grid connection could carry is refused
+        # here, before it can reach a demand interval, a cost or a credit.
+        imp = self._guard("import", imp, sample.ts)
+        exp = self._guard("export", exp, sample.ts)
 
         # Snapshot the previous import counter now: the interval logic below
         # advances last_import_wh, so reading it afterwards always yields a
@@ -197,6 +381,7 @@ class DemandTracker:
                 max(0.0, (imp - base) / 1000.0) if base is not None else 0.0
             )
             self._s["last_import_wh"] = imp
+            self._s["last_import_ts"] = sample.ts
 
         # ── energy cost, integrated against the rate in force ────────
         # Deliberately NOT gated on a window: the rate model covers all 24h, so
@@ -240,6 +425,7 @@ class DemandTracker:
                 if ccfg and _in_window(ccfg["window"], now):
                     self._s["charge_export_wh"] += delta
             self._s["last_export_wh"] = exp
+            self._s["last_export_ts"] = sample.ts
         self._s["last_sample_ts"] = sample.ts
 
         if sample.ts - self._last_persist >= _PERSIST_INTERVAL_S:
@@ -438,6 +624,13 @@ class DemandTracker:
                     "Billing period %s recorded without supplier attribution: %s",
                     old_ps_ts, exc,
                 )
+            # #581: should an impossible total still get this far, the period is
+            # kept for the record but flagged, so it never reads as a real bill.
+            problem = closed_period_problem(record)
+            if problem:
+                record["unreliable"] = problem
+                logger.error("Gateway %s: closing billing period marked not reliable (#581): %s",
+                             self._gw, problem)
             await insert_billing_period(self._db, record)
         except Exception as exc:  # pragma: no cover - reporting must not break tracking
             logger.debug("billing-period snapshot failed: %s", exc)
