@@ -221,13 +221,17 @@ async def test_gateways_on_one_service_are_drawn_as_one_site(monkeypatch):
                                                                             "portrait"}
 
 
-def test_page_mounts_the_overlay_and_offers_it_in_both_navs():
+def test_page_mounts_system_view_inline_and_offers_it_in_every_nav():
+    # A page since #596: mounted into #system-view-page, opened as the 'systemview' tab (#601).
     index = (TPL / "index.html").read_text()
     assert 'FWHSystemView.mount({endpoint: "api/system"' in index
+    assert 'container: "#system-view-page"' in index
     assert 'href="system-view/system-view.css' in index
     assert 'src="system-view/system-view.js' in index
     for part in ("partials/sidebar.html", "partials/topbar.html", "partials/bottom_nav.html"):
-        assert "FWHSystemView.open()" in (TPL / part).read_text(), part
+        text = (TPL / part).read_text()
+        assert "Tab('systemview')" in text, part
+        assert "FWHSystemView.open()" not in text, part
 
 
 def test_chips_follow_the_picker_and_the_logo_lines_up_with_the_top_bar():
