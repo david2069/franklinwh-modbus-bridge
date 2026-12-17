@@ -118,6 +118,11 @@
               x-text="`${unpricedKwh.toFixed(2)} kWh unpriced this period (no rate in force)`"></span>
       </div>
 
+      <!-- #581: totals reset this period because a corrupted reading made them impossible -->
+      <template x-for="r in repairs" :key="r.ts + r.group">
+        <div data-testid="energy-costs-repair" class="mb-2 text-xs text-amber-300" :title="r.reason" x-text="repairText(r)"></div>
+      </template>
+
       <div class="grid grid-cols-1 gap-3" :class="hasFixed ? 'md:grid-cols-2 xl:grid-cols-4' : 'md:grid-cols-3'">
 
         <!-- Demand -->
@@ -306,14 +311,14 @@
             <div class="flex items-stretch gap-2 h-full">
               <template x-for="p in historyChrono" :key="p.id">
                 <div class="relative flex-1 max-w-[72px]"
-                     :title="fmtDate(p.period_start) + ' – ' + fmtDate(p.period_end) + ': net ' + dollars(p.net_total)">
+                     :title="fmtDate(p.period_start) + ' – ' + fmtDate(p.period_end) + ': net ' + pd(p, p.net_total)">
                   <div class="absolute left-0 right-0 transition-all"
                        :class="(p.net_total || 0) < 0 ? 'top-1/2 rounded-b bg-emerald-500/70' : 'bottom-1/2 rounded-t bg-cyan-500/70'"
                        :style="`height:${barPct(p) / 2}%`"></div>
                   <div class="absolute left-0 right-0 text-center text-[9px] font-mono"
                        :class="(p.net_total || 0) < 0 ? 'top-1/2 mt-0.5 text-emerald-300' : 'bottom-1/2 mb-0.5 text-cyan-300'"
                        :style="(p.net_total || 0) < 0 ? `margin-top:${barPct(p) / 2}%` : `margin-bottom:${barPct(p) / 2}%`"
-                       x-text="dollars(p.net_total)"></div>
+                       x-text="isUnreliable(p) ? 'n/a' : dollars(p.net_total)"></div>
                 </div>
               </template>
             </div>
@@ -356,6 +361,8 @@
                               <span class="text-[11px] text-cyan-300" x-text="groupLabel(g)"></span>
                               <span class="text-[10px] text-slate-500"
                                     x-text="`${g.periods.length} period(s)`"></span>
+                              <span x-show="g.unreliable" class="text-[10px] text-amber-300"
+                                    x-text="`${g.unreliable} not reliable, left out of the net`"></span>
                               <span class="ml-auto text-[10px] text-slate-400">
                                 net <span class="font-mono"
                                           :class="g.net < 0 ? 'text-emerald-300' : 'text-slate-200'"
@@ -367,16 +374,17 @@
                   <tr class="border-b border-white/[0.04]">
                     <td class="py-2 pr-3 text-slate-300"><span x-text="fmtDate(p.period_start)"></span> – <span x-text="fmtDate(p.period_end)"></span>
                       <div x-show="p.pricing_kind && p.pricing_kind !== 'static'" class="text-[10px] text-emerald-300" x-text="p.pricing_label || 'Wholesale (live)'"></div>
-                      <div x-show="periodUnpriced(p) > 0" class="text-[10px] text-amber-300" x-text="`${periodUnpriced(p).toFixed(2)} kWh unpriced`"></div></td>
-                    <td class="hidden lg:table-cell py-2 pr-3 text-right font-mono text-slate-300" x-text="Number(p.demand_peak_kw||0).toFixed(2)"></td>
-                    <td class="hidden sm:table-cell py-2 pr-3 text-right font-mono text-amber-300" x-text="dollars(p.demand_charge)"></td>
-                    <td class="hidden xl:table-cell py-2 pr-3 text-right font-mono text-slate-300" x-text="Number(p.reward_kwh||0).toFixed(1)"></td>
-                    <td class="hidden sm:table-cell py-2 pr-3 text-right font-mono text-emerald-300" x-text="dollars(p.reward_credit)"></td>
-                    <td class="hidden xl:table-cell py-2 pr-3 text-right font-mono text-slate-300" x-text="Number(p.charge_kwh||0).toFixed(1)"></td>
-                    <td class="hidden xl:table-cell py-2 pr-3 text-right font-mono text-slate-300" x-text="Number(p.charge_net_kwh||0).toFixed(1)"></td>
-                    <td class="hidden lg:table-cell py-2 pr-3 text-right font-mono text-cyan-300" x-text="dollars(p.charge_cost)"></td>
-                    <td class="hidden lg:table-cell py-2 pr-3 text-right font-mono text-violet-300" x-text="dollars(p.fixed_charges)"></td>
-                    <td class="py-2 pr-3 text-right font-mono font-semibold" :class="(p.net_total||0) < 0 ? 'text-emerald-300' : 'text-slate-100'" x-text="dollars(p.net_total)"></td>
+                      <div x-show="periodUnpriced(p) > 0 && !isUnreliable(p)" class="text-[10px] text-amber-300" x-text="`${periodUnpriced(p).toFixed(2)} kWh unpriced`"></div>
+                      <div x-show="isUnreliable(p)" data-testid="billing-period-unreliable" class="text-[10px] text-amber-300 whitespace-normal" :title="p.unreliable">Not reliable: a corrupted aGate reading (#581)</div></td>
+                    <td class="hidden lg:table-cell py-2 pr-3 text-right font-mono text-slate-300" x-text="pk(p, p.demand_peak_kw, 2)"></td>
+                    <td class="hidden sm:table-cell py-2 pr-3 text-right font-mono text-amber-300" x-text="pd(p, p.demand_charge)"></td>
+                    <td class="hidden xl:table-cell py-2 pr-3 text-right font-mono text-slate-300" x-text="pk(p, p.reward_kwh)"></td>
+                    <td class="hidden sm:table-cell py-2 pr-3 text-right font-mono text-emerald-300" x-text="pd(p, p.reward_credit)"></td>
+                    <td class="hidden xl:table-cell py-2 pr-3 text-right font-mono text-slate-300" x-text="pk(p, p.charge_kwh)"></td>
+                    <td class="hidden xl:table-cell py-2 pr-3 text-right font-mono text-slate-300" x-text="pk(p, p.charge_net_kwh)"></td>
+                    <td class="hidden lg:table-cell py-2 pr-3 text-right font-mono text-cyan-300" x-text="pd(p, p.charge_cost)"></td>
+                    <td class="hidden lg:table-cell py-2 pr-3 text-right font-mono text-violet-300" x-text="pd(p, p.fixed_charges)"></td>
+                    <td class="py-2 pr-3 text-right font-mono font-semibold" :class="isUnreliable(p) ? 'text-amber-300' : (p.net_total||0) < 0 ? 'text-emerald-300' : 'text-slate-100'" x-text="isUnreliable(p) ? 'n/a' : dollars(p.net_total)"></td>
                   </tr>
                       </tbody>
                     </template>

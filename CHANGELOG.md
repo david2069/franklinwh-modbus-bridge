@@ -13,6 +13,25 @@ lands, not backfilled later.
 
 ## [Unreleased]
 
+### Fixed
+- **A corrupted aGate reading can no longer reach Energy Costs, and the totals one already poisoned are repaired
+  (#581).** The billing tracker counts the change in the aGate's lifetime import and export counters. It had no
+  upper bound, so one garbled reading (a stray word in the top of the 64-bit export counter) put
+  3,390,084,619,503,152.50 kWh into a period's Export Reward, and the closed period showed a net of
+  $5,415,425,720,046,608. Now:
+  - **Guard:** a counter that climbs faster than any home grid connection could carry (100 kW, with a margin) is
+    refused before it reaches a demand interval, a cost or a credit, and logged at ERROR. A new level that keeps
+    coming back (three readings that agree) is taken as the counter's level, with nothing counted for the jump.
+  - **Repair, this period:** at start-up, a running total that is impossible for the time the period has run is
+    reset, for that direction only (import or export, money and energy together), logged, and shown on the tab:
+    *Export totals restarted 17 Dec: an impossible aGate reading (#581)*.
+  - **Repair, closed periods:** a period whose figures are impossible is marked **not reliable** (new column
+    `billing_periods.unreliable`, migration 73), with the reason. Its figures are kept as recorded but left out of
+    the plan's net and the chart, and the table shows *n/a* and *Not reliable: a corrupted aGate reading (#581)*.
+    They can't be rebuilt: a period's cost depends on when each kWh flowed. The CSV export gains the column.
+  - Checked on a local bridge seeded with the owner's figures: both repairs ran at start-up, and the tab showed the
+    note, the flag and a plan net of $47.59 at 390 px and 1366 px. `tools/console_gate.py` passes.
+
 ## [0.2.80] — 2026-12-17
 
 ### Added

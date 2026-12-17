@@ -145,7 +145,9 @@ async def test_rollover_snapshots_period_history(tmp_path):
         t = DemandTracker(db=db, billing=billing)
         m = datetime(2026, 3, 10)  # March = 31-day period (cycle day 1)
         await _feed(t, [
-            _s(m.replace(hour=10, minute=0), grid_import_wh=0, grid_export_wh=0),
+            # 300 kWh of export from 04:00: within what a grid connection can carry (#581).
+            _s(m.replace(hour=4, minute=0), grid_export_wh=0),
+            _s(m.replace(hour=10, minute=0), grid_import_wh=0),
             _s(m.replace(hour=10, minute=30), grid_import_wh=3000, grid_export_wh=300000),
             _s(m.replace(hour=11, minute=0), grid_import_wh=3000, grid_export_wh=300000),
         ])
@@ -267,8 +269,8 @@ async def test_export_charge_window_and_free_allowance():
     t = DemandTracker(db=None, billing=B())
     d = datetime(2026, 3, 10)  # March = 31-day period (cycle day 1) → free ≈ 6.84×31
     await _feed(t, [
-        _s(d.replace(hour=11, minute=0), grid_export_wh=0),
-        _s(d.replace(hour=12, minute=0), grid_export_wh=300000),   # +300 kWh in-window
+        _s(d.replace(hour=6, minute=0), grid_export_wh=0),
+        _s(d.replace(hour=12, minute=0), grid_export_wh=300000),   # +300 kWh in-window, 50 kW
     ])
     now = d.replace(hour=12, minute=0)
     pts = {**t.as_points(now=now), "tariff_export_charge_rate": 0.0123}
